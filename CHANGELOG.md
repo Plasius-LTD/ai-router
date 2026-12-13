@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- **Added**
+  - (placeholder)
+
+- **Changed**
+  - (placeholder)
+
+- **Fixed**
+  - (placeholder)
+
+- **Security**
+  - (placeholder)
+
+## [0.1.17] - 2026-12-13
+
 - Refresh npm dependency lockfile to current supported stable versions (weekly maintenance, 2026-12-13). Refresh published Plasius package baselines after upstream releases.
 
 - **Added**
@@ -276,3 +290,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [0.1.14]: https://github.com/Plasius-LTD/ai-router/releases/tag/v0.1.14
 [0.1.15]: https://github.com/Plasius-LTD/ai-router/releases/tag/v0.1.15
 [0.1.16]: https://github.com/Plasius-LTD/ai-router/releases/tag/v0.1.16
+[0.1.17]: https://github.com/Plasius-LTD/ai-router/releases/tag/v0.1.17
