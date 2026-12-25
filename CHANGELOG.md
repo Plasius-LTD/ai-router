@@ -7,7 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 - **Added**
-  - (placeholder)
+  - Automatic actor dialogue/speech model selection from qualified available
+    models using host importance, complexity and interaction frequency, without
+    treating model quality as semantic confidence (Story2672 / Task75).
+  - A private Node SQLite project/month reservation ledger with exact integer
+    nano-USD, atomic caps, immutable request bindings, conservative rollover,
+    retained ambiguous costs and bounded host observations. Preserve native
+    `node:sqlite` imports and qualify actual ESM/CJS interoperation under coverage.
 
 - **Changed**
   - (placeholder)
@@ -16,7 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Security**
-  - (placeholder)
+  - Reuse released `@plasius/glob` for the native coverage consumer to avoid the
+    vulnerable transitive glob; retain all existing coverage and release gates.
 
 ## [0.1.17] - 2026-12-13
 
