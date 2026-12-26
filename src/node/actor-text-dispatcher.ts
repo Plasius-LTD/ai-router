@@ -207,6 +207,8 @@ export function createActorTextDispatcher(options: ActorTextDispatcherOptions) {
               messages: request.messages,
               maximumOutputTokens: request.maximumOutputTokens,
             });
+            check();
+            if (!options.admit()) return local("disabled");
             const counted = await options.client.countInputTokens(modelRequest);
             check();
             if (

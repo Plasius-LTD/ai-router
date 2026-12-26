@@ -179,6 +179,16 @@ describe("bounded actor text dispatch", () => {
     expect(next.client.completeText).not.toHaveBeenCalled();
     expect(next.store.snapshot(1000)).toMatchObject({ outstandingNanoUsd: 0 });
   });
+  it("rechecks current admission before sending the prompt to token counting", async () => {
+    const s = fixture();
+    s.client.listModels.mockImplementation(async () => {
+      s.disable();
+      return { status: "completed", dispatch: "attempted", modelIds: ["fixture-model"] };
+    });
+    expect(await s.dispatcher.execute(s.request())).toMatchObject({status:"local",reason:"disabled"});
+    expect(s.client.countInputTokens).not.toHaveBeenCalled();
+    expect(s.client.completeText).not.toHaveBeenCalled();
+  });
   it("retains attempted failures but releases a known not-started invocation", async () => {
     for (const dispatch of ["attempted", "not-started"] as const) {
       const s = fixture();
