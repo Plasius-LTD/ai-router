@@ -82,6 +82,7 @@ function fixture() {
     signal: new AbortController().signal,
   });
   return {
+    directory,
     store,
     client,
     options,
@@ -203,6 +204,21 @@ describe("bounded actor text dispatch", () => {
       expect(s.store.snapshot(1000)).toMatchObject({
         outstandingNanoUsd: dispatch === "attempted" ? 138 : 0,
       });
+    }
+  });
+  it("durably fences further admission when valid usage exceeds the reservation", async () => {
+    for (const usage of [{ inputTokens: 11, outputTokens: 64, totalTokens: 75 }, { inputTokens: 10, outputTokens: 65, totalTokens: 75 }]) {
+      const s = fixture();
+      s.client.completeText.mockResolvedValue({status:"completed",dispatch:"attempted",model:"fixture-model",text:"fixture",usage});
+      expect(await s.dispatcher.execute(s.request())).toMatchObject({status:"local"});
+      expect(s.store.snapshot(1000)).toMatchObject({status:"unavailable",reason:"blocked"});
+      expect(s.store.reserve({requestId:"later",fingerprint:"later",maximumCostNanoUsd:1,nowUtcMs:1000})).toMatchObject({status:"unavailable",reason:"blocked"});
+      expect(await s.dispatcher.execute({...s.request(),requestId:"later-generation"})).toMatchObject({status:"local"});
+      expect(s.client.completeText).toHaveBeenCalledTimes(1);
+      s.store.close();
+      const reopened = createSqliteActorBudgetStore({filePath:join(s.directory,"budget.sqlite"),projectScope:"test-project",monthlyLimitNanoUsd:100000});
+      try { expect(reopened.snapshot(1000)).toMatchObject({status:"unavailable",reason:"blocked"}); }
+      finally { reopened.close(); }
     }
   });
   it("rejects invalid usage without releasing its attempted reservation", async () => {

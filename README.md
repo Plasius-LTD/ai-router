@@ -111,7 +111,9 @@ original deadline/abort signal; even a stalled injected provider cannot authoriz
 a late new dispatch. Failed attempted calls retain their reserve; valid late
 usage may reconcile charges but cannot deliver expired text. Request IDs identify
 model invocations, while immutable occurrence IDs/times identify user turns, so
-a rewrite does not count the same interaction twice. Authenticated views, output
+a rewrite does not count the same interaction twice. Structurally valid usage
+that demonstrates a priced overrun fences further admission, even when its
+input/output counts also violate the request contract. Authenticated views, output
 moderation and final world authority remain the application's responsibility.
 Root routing needs no OpenAI peer.
 

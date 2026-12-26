@@ -23,7 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - Reuse released `@plasius/glob` for the native coverage consumer to avoid the
@@ -40,7 +41,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -56,7 +58,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -72,7 +75,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -88,7 +92,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -104,7 +109,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -120,7 +126,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -136,7 +143,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -167,7 +175,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -186,7 +195,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - Pinned patched transitive npm dependencies to clear the current audit baseline.
@@ -201,7 +211,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Refreshed the lockfile to consume `@plasius/ai-config@0.1.8`, `@plasius/ai-providers@0.1.9`, and the latest stable compatible ESLint and Vitest releases.
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -215,7 +226,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Refreshed `@plasius/ai-providers` to `^0.1.8`, refreshed `@plasius/ai-config` to `^0.1.7`, and updated development dependency baselines to `@types/node@26.0.1`, `@typescript-eslint/*@8.62.0`, `eslint@10.6.0`, `globals@17.7.0`, and `vitest@4.1.9`.
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -229,7 +241,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -243,7 +256,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)
@@ -275,7 +289,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage.
 
 - **Security**
   - (placeholder)

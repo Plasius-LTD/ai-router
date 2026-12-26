@@ -282,18 +282,34 @@ export function createActorTextDispatcher(options: ActorTextDispatcherOptions) {
             const cost =
               result.usage.inputTokens * selected.inputNanoUsdPerToken +
               result.usage.outputTokens * selected.outputNanoUsdPerToken;
+            const validUsage =
+              [
+                result.usage.inputTokens,
+                result.usage.outputTokens,
+                result.usage.totalTokens,
+              ].every((n) => Number.isSafeInteger(n) && n >= 0) &&
+              result.usage.totalTokens ===
+                result.usage.inputTokens + result.usage.outputTokens;
+            if (
+              validUsage &&
+              Number.isSafeInteger(cost) &&
+              cost > quote.maximumCostNanoUsd
+            ) {
+              options.store.settle({
+                ...reservation,
+                dispatch: "attempted",
+                accountedCostNanoUsd: cost,
+                nowUtcMs: utc(),
+              });
+              reservation = undefined;
+              return local("accounting");
+            }
             if (
               result.model !== modelRequest.model ||
               typeof result.text !== "string" ||
               !result.text.trim() ||
               result.text.length > 12000 ||
-              ![
-                result.usage.inputTokens,
-                result.usage.outputTokens,
-                result.usage.totalTokens,
-              ].every((n) => Number.isSafeInteger(n) && n >= 0) ||
-              result.usage.totalTokens !==
-                result.usage.inputTokens + result.usage.outputTokens ||
+              !validUsage ||
               result.usage.inputTokens !== counted.inputTokens ||
               !Number.isSafeInteger(cost) ||
               cost < 0 ||
