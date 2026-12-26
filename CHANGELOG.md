@@ -7,16 +7,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 - **Added**
-  - (placeholder)
+  - Automatic actor dialogue/speech model selection from qualified available
+    models using host importance, complexity and interaction frequency, without
+    treating model quality as semantic confidence (Story2672 / Task75).
+  - Public Node text dispatch over the released client, immutable counted
+    messages, cached availability, original complete deadline and atomic budget
+    reservation/settlement. Bind observations to original occurrence time so
+    cleanup cannot re-age delayed deliveries.
+  - A private Node SQLite project/month reservation ledger with exact integer
+    nano-USD, atomic caps, immutable request bindings, conservative rollover,
+    retained ambiguous costs and bounded host observations. Preserve native
+    `node:sqlite` imports and qualify actual ESM/CJS interoperation under coverage.
 
 - **Changed**
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
-  - (placeholder)
+  - Reuse released `@plasius/glob` for the native coverage consumer to avoid the
+    vulnerable transitive glob; retain all existing coverage and release gates.
 
 ## [0.1.17] - 2026-12-13
 
@@ -29,7 +42,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -45,7 +60,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -61,7 +78,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -77,7 +96,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -93,7 +114,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -109,7 +132,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -125,7 +150,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -156,7 +183,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -175,7 +204,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - Pinned patched transitive npm dependencies to clear the current audit baseline.
@@ -190,7 +221,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Refreshed the lockfile to consume `@plasius/ai-config@0.1.8`, `@plasius/ai-providers@0.1.9`, and the latest stable compatible ESLint and Vitest releases.
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -204,7 +237,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Refreshed `@plasius/ai-providers` to `^0.1.8`, refreshed `@plasius/ai-config` to `^0.1.7`, and updated development dependency baselines to `@types/node@26.0.1`, `@typescript-eslint/*@8.62.0`, `eslint@10.6.0`, `globals@17.7.0`, and `vitest@4.1.9`.
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -218,7 +253,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -232,7 +269,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -264,7 +303,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Route structurally valid reported cost overruns through durable blocking
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)

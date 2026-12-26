@@ -1,3 +1,5 @@
+export * from "./actor-model-routing.js";
+
 import type {
   AiProviderCandidate,
   AiProviderTier,
