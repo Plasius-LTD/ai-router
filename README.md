@@ -44,85 +44,66 @@ const decision = selectAiProviderRoute(requestId, candidates, policy);
 console.log(decision.mode, decision.selected?.providerId);
 ```
 
-## Actor model routing
+## Host-directed model mechanisms
 
-`selectActorModelRoute(input)` is an additive pure selector for dialogue and
-supported speech. The host supplies actor importance (`system`, `key`,
-`ordinary`), qualifying interaction count, complexity, a token allowance,
-reviewed unexpired model metadata, account availability and remaining budget.
-It chooses the least quoted cost meeting the required quality/capability,
-context and output limits. Equal quotes use optional host `priority` (lower is
-preferred), then stable lexical tie-breaking. All suitable
-available models may participate. Unknown/ambiguous metadata stays unavailable.
+The application owns which models and voices it uses, its eligibility and
+quality requirements, actor behaviour, interaction classification, spending
+allowance and credentials. This package contains no application model catalogue,
+prices, account identifiers, secrets, actor tiers or automatic usage policy.
 
-Importance floors and the frequency threshold are configurable. Quality bands
-are authored routing policy, never calibrated confidence. Actions and ambient
-callouts stay on their existing local paths. Model choice changes no identity,
-memory, knowledge, consent or game authority. Host stored services/capability
-admission remains required; the router's own feature flag cannot activate actors.
+`selectActorModelRoute(input)` is an optional pure lowest-quote utility over
+explicit host requirements and reviewed runtime metadata. Supply the required
+positive-integer quality ordinal, capability, token bounds, current account
+availability and remaining budget. Missing requirements fail closed; quality
+ordinals have no built-in meaning and never establish calibrated confidence.
+Qualified equal quotes use supplied priority, then stable model identity.
 
-Use an initial token bound for selection, then count the exact frozen request
-with the selected model. Requote that same model with the authoritative count
-and atomically reserve its maximum priced charge before generation. No fallback
-or escalation from the legacy selector can override this separate hard cap.
+`createActorTextDispatcher` from `@plasius/ai-router/node` requires a host
+`chooseModel` callback and explicit per-request quality requirement. The callback
+may choose any suitable model, including a more expensive one. The engine
+revalidates that SAME choice against capability, availability, fresh reviewed
+prices, context/output bounds and current budget. There is no substitution if
+the host declines or chooses an unavailable/unaffordable model.
+
+The engine detaches input messages and the selection snapshot, counts exact
+input through the released `@plasius/ai/openai-text` client (optional peer
+1.5.1+), requotes, rechecks current host admission and atomically reserves before
+generation. Every stage shares the original absolute deadline and cancellation;
+late accounting may settle accepted work without delivering expired output.
+It does not classify application interactions, promote characters or record
+qualifying activity. The application decides when to call it and owns authorized
+views, output validation, identity, memory and final effects. Root routing needs
+no OpenAI peer.
 
 ## Durable local budget (Node.js 24)
 
-Import `createSqliteActorBudgetStore` from `@plasius/ai-router/node`; the portable
-root never imports SQLite. Supply a private `filePath`, trusted `projectScope`
-and `monthlyLimitNanoUsd` (`100_000_000_000` for $100). Window, observation count
-and database capacity limits are configurable. Files use owner-only permissions.
-Budget ceilings are durable: inconsistent startup configuration fails closed.
+`createSqliteActorBudgetStore` receives a private file path, trusted project
+scope and an explicit site-configured ceiling in integer nano-USD. There is no
+built-in monetary allowance. Retention windows, observation count and database
+capacity limits are configurable. Inconsistent durable ceilings fail closed.
 
-`reserve` binds a host-generated request ID, immutable request fingerprint and
-maximum charge. Only a fresh `reserved` result permits dispatch; redelivery
-returns `duplicate`, never another dispatch permission. `settle` uses
-`accountedCostNanoUsd`, derived from verified usage at reviewed conservative
-rates. Snapshot `accountedNanoUsd` is local conservative accounting, not an
-invoice. Missing billing evidence retains the complete reservation. A later
-`not-started` assertion cannot release an already attempted uncertain call.
-An overrun contradicting the reservation fences future dispatch for review.
-The private `<filePath>.overrun` marker is written and file/directory-synced
-before contended SQL settlement. Its presence blocks EVERY project sharing that
-ledger file, including already-open connections and restarts; ordinary write
-contention cannot discard this evidence. Keep the marker with the database and
-never delete it to recover capacity. Reconciliation requires authoritative
-billing review, not a timeout/reset. If marker persistence fails, the current
-owner remains blocked and reports unavailable; storage recovery needs review.
+Only a fresh atomic `reserved` result permits dispatch. Request ID/fingerprint
+bindings prevent redelivery from granting another dispatch. Valid usage settles
+at reviewed conservative rates; snapshots report local accounted charges rather
+than invoices or provider credit balances. Attempted uncertain calls retain the
+complete reserve across restart and month rollover. All managed paths must
+share the same store; other clients' project spending is outside its visibility.
 
-The ledger uses real UTC calendar months independently of game time. Outstanding
-reservations from every month reduce current capacity. A cross-month completion
-is conservatively accounted against admission and completion months. Restarts,
-timeouts and month rollover cannot erase uncertain charges. All managed cloud
-paths, including TTS, must share the same ledger. Other clients' project spend
-and provider credit balances are not observable through this local store.
+A recognized priced overrun persists an owner-only `<filePath>.overrun` marker
+with file/directory fsync before contended SQL settlement. Every connection and
+reopened owner rejects work while it exists, across all projects sharing that
+ledger. Preserve the marker with the database; authoritative reconciliation is
+required. Failed persistence blocks the current owner for storage review.
 
-`observeInteraction` records a bounded host occurrence; `recentInteractions`
-reads the current window without counting a speech-render retry as new activity.
-Every occurrence supplies immutable `occurredAtUtcMs` separately from current
-delivery time. Expired deliveries cannot become fresh after cleanup; a changed
-original time conflicts while retained. The host authenticates original time
-rather than accepting a player-supplied timestamp.
-These are routing observations, not action queues or authoritative world memory.
-Only the host may authenticate/record them. Expired observation cleanup never
-deletes reservation fences. SQLite contention uses zero busy wait and no retry;
-unavailable storage falls back locally. Close the store with its owner lifecycle.
+The optional `observeInteraction`/`recentInteractions` primitives deduplicate
+host-authenticated original occurrences, preserve original UTC across delayed
+redelivery and compact bounded expired observations without deleting spend
+fences. They assign no routing meaning to a count and are never called
+implicitly by the dispatcher. Storage contention has zero busy wait/no retry.
+Close the store with its owning lifecycle.
 
-See [ADR0004](docs/adrs/adr-0004-actor-model-selection-and-durable-monthly-budget.md).
-
-`createActorTextDispatcher` from the Node entry composes the released
-`@plasius/ai` client (optional peer 1.5.1+) with this ledger. It caches bounded
-account availability, freezes messages, selects/counts/requotes the same model,
-rechecks host admission and reserves before generation. Every stage shares the
-original deadline/abort signal; even a stalled injected provider cannot authorize
-a late new dispatch. Failed attempted calls retain their reserve; valid late
-usage may reconcile charges but cannot deliver expired text. Request IDs identify
-model invocations, while immutable occurrence IDs/times identify user turns, so
-a rewrite does not count the same interaction twice. Structurally valid usage
-that demonstrates a priced overrun fences further admission, even when its
-input/output counts also violate the request contract. Authenticated views, output
-moderation and final world authority remain the application's responsibility.
-Root routing needs no OpenAI peer.
+See [ADR0004](docs/adrs/adr-0004-actor-model-selection-and-durable-monthly-budget.md)
+and [ADR0005](docs/adrs/adr-0005-site-owned-model-policy.md).
 
 ## Development
 

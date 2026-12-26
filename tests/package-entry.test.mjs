@@ -17,6 +17,10 @@ test("the evaluated build config produces portable root and interoperable Node E
     stdio: "pipe",
     timeout: 45000,
   });
+  const packed = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {cwd:root,encoding:"utf8",stdio:["ignore","pipe","pipe"]}));
+  const privatePaths = packed[0].files.map(file=>file.path).filter(file=>
+    /(?:^|\/)(?:\.env(?:\.|$)|\.local(?:\/|$))|\.(?:sqlite(?:-wal|-shm)?|overrun)$|(?:^|\/)server\//i.test(file));
+  assert.deepEqual(privatePaths,[],"Public archives must exclude environment, application and ledger files");
   const pkg = JSON.parse(
     readFileSync(new URL("../package.json", import.meta.url), "utf8"),
   );

@@ -17,59 +17,28 @@ const models: AiActorModelMetadata[] = [1, 2, 3, 4].map((quality) => ({
 }));
 const input = () => ({
   enabled: true,
-  actor: { importance: "ordinary" as const, recentInteractions: 0 },
   interaction: {
     kind: "dialogue" as const,
-    complexity: "routine" as const,
+    requiredQuality: 1,
     inputTokens: 100,
     maximumOutputTokens: 128,
   },
   models,
   availableModelIds: models.map((m) => m.modelId),
   nowUtcMs: 1000,
-  remainingBudgetNanoUsd: 100_000_000_000,
+  remainingBudgetNanoUsd: 1_000_000,
 });
 
 describe("automatic actor model selection", () => {
-  it("selects the least costly model meeting host importance, complexity and frequency", () => {
-    const ordinary = input();
-    expect(selectActorModelRoute(ordinary)).toMatchObject({
-      status: "selected",
-      modelId: "model-1",
-      requiredQuality: 1,
-      maximumCostNanoUsd: 74000,
-    });
-    expect(
-      selectActorModelRoute({
-        ...ordinary,
-        actor: { ...ordinary.actor, importance: "key" },
-      }),
-    ).toMatchObject({ status: "selected", modelId: "model-2" });
-    expect(
-      selectActorModelRoute({
-        ...ordinary,
-        actor: { ...ordinary.actor, importance: "system" },
-      }),
-    ).toMatchObject({ status: "selected", modelId: "model-3" });
-    expect(
-      selectActorModelRoute({
-        ...ordinary,
-        interaction: { ...ordinary.interaction, complexity: "complex" },
-      }),
-    ).toMatchObject({ status: "selected", modelId: "model-3" });
-    expect(
-      selectActorModelRoute({
-        ...ordinary,
-        actor: { ...ordinary.actor, recentInteractions: 8 },
-      }),
-    ).toMatchObject({ status: "selected", modelId: "model-2" });
-    expect(
-      selectActorModelRoute({
-        ...ordinary,
-        actor: { importance: "system", recentInteractions: 8 },
-        interaction: { ...ordinary.interaction, complexity: "complex" },
-      }),
-    ).toMatchObject({ status: "selected", modelId: "model-4" });
+  it("uses explicit host requirements, including bands beyond any fixed site scale", () => {
+    const request = input();
+    expect(selectActorModelRoute(request)).toMatchObject({status:"selected",modelId:"model-1",requiredQuality:1,maximumCostNanoUsd:74000});
+    expect(selectActorModelRoute({...request,interaction:{...request.interaction,requiredQuality:3}})).toMatchObject({status:"selected",modelId:"model-3"});
+    expect(selectActorModelRoute({...request,interaction:{...request.interaction,requiredQuality:7},models:[{...models[0]!,quality:7}]})).toMatchObject({status:"selected",modelId:"model-1",requiredQuality:7});
+  });
+  it("never supplies a default quality requirement", () => {
+    const request=input();
+    expect(selectActorModelRoute({...request,interaction:{...request.interaction,requiredQuality:undefined as unknown as number}})).toMatchObject({status:"local",reason:"invalid-input"});
   });
   it("allows all suitable available models rather than a fixed preferred provider model", () => {
     const request = input();
@@ -120,19 +89,10 @@ describe("automatic actor model selection", () => {
     const tied = [{ ...models[0]!, modelId: "a-older", priority: 2 }, { ...models[0]!, modelId: "z-newer", priority: 1 }];
     expect(selectActorModelRoute({ ...request, models: tied, availableModelIds: tied.map((m) => m.modelId) })).toMatchObject({ status: "selected", modelId: "z-newer" });
   });
-  it("does not route actions or ambient callouts to cloud or invent confidence", () => {
-    const request = input(),
-      before = structuredClone(request);
-    for (const kind of ["action", "ambient"] as const)
-      expect(
-        selectActorModelRoute({
-          ...request,
-          interaction: { ...request.interaction, kind },
-        }),
-      ).toMatchObject({ status: "local", reason: "unsupported-interaction" });
-    expect(JSON.stringify(selectActorModelRoute(request))).not.toMatch(
-      /confidence|memory|knowledge|authority/,
-    );
+  it("validates capability without adding application authority or mutating inputs", () => {
+    const request=input(), before=structuredClone(request);
+    expect(selectActorModelRoute({...request,interaction:{...request.interaction,kind:"unsupported" as never}})).toMatchObject({status:"local",reason:"invalid-input"});
+    expect(JSON.stringify(selectActorModelRoute(request))).not.toMatch(/confidence|memory|knowledge|authority/);
     expect(request).toEqual(before);
   });
   it("retains exact budget ceilings with no paid escalation or downgrade to an unsuitable model", () => {
@@ -146,7 +106,7 @@ describe("automatic actor model selection", () => {
     expect(
       selectActorModelRoute({
         ...request,
-        actor: { ...request.actor, importance: "system" },
+        interaction: { ...request.interaction, requiredQuality: 3 },
         remainingBudgetNanoUsd: 74000,
       }),
     ).toMatchObject({ status: "local", reason: "budget" });
@@ -168,22 +128,8 @@ describe("automatic actor model selection", () => {
         selectActorModelRoute({ ...request, models: [model] }),
       ).toMatchObject({ status: "local" });
   });
-  it("configures importance floors and the qualifying frequency threshold without mutating actors", () => {
-    const request = input();
-    expect(
-      selectActorModelRoute({
-        ...request,
-        actor: { importance: "key", recentInteractions: 3 },
-        policy: {
-          systemMinimumQuality: 4,
-          keyMinimumQuality: 3,
-          frequentInteractionThreshold: 3,
-        },
-      }),
-    ).toMatchObject({ status: "selected", modelId: "model-4" });
-    expect(selectActorModelRoute({ ...request, enabled: false })).toMatchObject(
-      { status: "local", reason: "disabled" },
-    );
+  it("keeps disabled admission local", () => {
+    expect(selectActorModelRoute({...input(),enabled:false})).toMatchObject({status:"local",reason:"disabled"});
   });
   it("keeps capability-specific speech selection separate from dialogue", () => {
     const request = input(),
@@ -205,14 +151,14 @@ describe("automatic actor model selection", () => {
       capability: "speech",
     });
   });
-  it("fails closed for malformed policy, count, money and overflow inputs", () => {
+  it("fails closed for malformed requirements, count, money and overflow inputs", () => {
     const request = input();
     for (const change of [
       { remainingBudgetNanoUsd: -1 },
       { remainingBudgetNanoUsd: Number.MAX_SAFE_INTEGER + 1 },
       { nowUtcMs: Number.NaN },
-      { policy: { frequentInteractionThreshold: 0 } },
-      { actor: { ...request.actor, recentInteractions: -1 } },
+      { interaction: { ...request.interaction, requiredQuality: 0 } },
+      { interaction: { ...request.interaction, requiredQuality: Number.NaN } },
       { interaction: { ...request.interaction, inputTokens: 1.5 } },
       { interaction: { ...request.interaction, maximumOutputTokens: 0 } },
     ])

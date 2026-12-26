@@ -1,5 +1,6 @@
 export type AiActorModelCapability = "dialogue" | "speech";
-export type AiActorModelQuality = 1 | 2 | 3 | 4;
+/** Positive integer ordinal defined by the host, never calibrated confidence. */
+export type AiActorModelQuality = number;
 /** Reviewed host configuration. Availability and model-generated assertions do
  * not establish capability, price, fidelity or calibrated semantic confidence.
  */
@@ -16,20 +17,11 @@ export interface AiActorModelMetadata {
   readonly pricingRevision: string;
   readonly pricingExpiresAtUtcMs: number;
 }
-export interface AiActorModelRoutingPolicy {
-  readonly systemMinimumQuality: AiActorModelQuality;
-  readonly keyMinimumQuality: AiActorModelQuality;
-  readonly frequentInteractionThreshold: number;
-}
 export interface AiActorModelRoutingInput {
   readonly enabled: boolean;
-  readonly actor: {
-    readonly importance: "system" | "key" | "ordinary";
-    readonly recentInteractions: number;
-  };
   readonly interaction: {
-    readonly kind: AiActorModelCapability | "ambient" | "action";
-    readonly complexity: "routine" | "normal" | "complex";
+    readonly kind: AiActorModelCapability;
+    readonly requiredQuality: AiActorModelQuality;
     readonly inputTokens: number;
     readonly maximumOutputTokens: number;
   };
@@ -38,7 +30,6 @@ export interface AiActorModelRoutingInput {
   readonly nowUtcMs: number;
   /** Snapshot for selection only; a final atomic reservation must precede I/O. */
   readonly remainingBudgetNanoUsd: number;
-  readonly policy?: Partial<AiActorModelRoutingPolicy>;
 }
 export type AiActorModelRoute =
   | {
@@ -54,7 +45,6 @@ export type AiActorModelRoute =
       readonly status: "local";
       readonly reason:
         | "disabled"
-        | "unsupported-interaction"
         | "no-qualified-model"
         | "budget"
         | "invalid-input";
@@ -62,11 +52,11 @@ export type AiActorModelRoute =
 const nonnegative = (n: unknown): n is number =>
   Number.isSafeInteger(n) && (n as number) >= 0;
 const positive = (n: unknown): n is number => nonnegative(n) && n > 0;
-const quality = (n: unknown): n is AiActorModelQuality => positive(n) && n <= 4;
+const quality = (n: unknown): n is AiActorModelQuality => positive(n);
 const id = (s: unknown): s is string =>
   typeof s === "string" && s.length > 0 && s.length <= 256 && s.trim() === s;
 
-/** Pure automatic dialogue/speech selection. This neither reserves budget nor
+/** Optional lowest-quote utility over explicit host requirements. This neither reserves budget nor
  * grants authority, executes gameplay or changes identity, memory or knowledge.
  */
 export function selectActorModelRoute(
@@ -78,31 +68,9 @@ export function selectActorModelRoute(
   try {
     if (input.enabled !== true) return local("disabled");
     const interaction = input.interaction;
-    if (interaction.kind === "action" || interaction.kind === "ambient")
-      return local("unsupported-interaction");
-    const policy = {
-      systemMinimumQuality: 3,
-      keyMinimumQuality: 2,
-      frequentInteractionThreshold: 8,
-      ...input.policy,
-    };
     if (
-      !quality(policy.systemMinimumQuality) ||
-      !quality(policy.keyMinimumQuality) ||
-      !positive(policy.frequentInteractionThreshold) ||
-      policy.frequentInteractionThreshold > 1_000_000 ||
-      Object.keys(policy).some(
-        (key) =>
-          ![
-            "systemMinimumQuality",
-            "keyMinimumQuality",
-            "frequentInteractionThreshold",
-          ].includes(key),
-      ) ||
-      !["system", "key", "ordinary"].includes(input.actor.importance) ||
-      !nonnegative(input.actor.recentInteractions) ||
+      !quality(interaction.requiredQuality) ||
       !["dialogue", "speech"].includes(interaction.kind) ||
-      !["routine", "normal", "complex"].includes(interaction.complexity) ||
       !nonnegative(interaction.inputTokens) ||
       !positive(interaction.maximumOutputTokens) ||
       interaction.maximumOutputTokens > 4096 ||
@@ -118,26 +86,7 @@ export function selectActorModelRoute(
       !input.availableModelIds.every(id)
     )
       return local("invalid-input");
-    const base =
-      input.actor.importance === "system"
-        ? policy.systemMinimumQuality
-        : input.actor.importance === "key"
-          ? policy.keyMinimumQuality
-          : 1;
-    const complexity =
-      interaction.complexity === "complex"
-        ? 2
-        : interaction.complexity === "normal"
-          ? 1
-          : 0;
-    const frequent =
-      input.actor.recentInteractions >= policy.frequentInteractionThreshold
-        ? 1
-        : 0;
-    const requiredQuality = Math.min(
-      4,
-      base + complexity + frequent,
-    ) as AiActorModelQuality;
+    const requiredQuality = interaction.requiredQuality;
     const available = new Set(input.availableModelIds);
     const occurrences = new Map<string, number>();
     for (const model of input.models)
