@@ -8,25 +8,20 @@ import {
   selectActorModelRoute,
   type AiActorModelMetadata,
   type AiActorModelRoutingInput,
-  type AiActorModelRoutingPolicy,
 } from "../actor-model-routing.js";
 import type { createSqliteActorBudgetStore } from "./actor-budget-sqlite.js";
 
 export interface ActorTextDispatchRequest {
   readonly requestId: string;
-  readonly occurrenceId: string;
-  readonly occurredAtUtcMs: number;
   readonly actorKey: string;
-  readonly importance: AiActorModelRoutingInput["actor"]["importance"];
-  readonly kind: "dialogue" | "action" | "ambient";
-  readonly complexity: AiActorModelRoutingInput["interaction"]["complexity"];
+  readonly requiredQuality: number;
   readonly messages: readonly OpenAITextMessage[];
   readonly maximumOutputTokens: number;
   readonly deadlineAtMs: number;
   readonly signal: AbortSignal;
 }
 export interface ActorTextDispatcherOptions {
-  readonly store: ReturnType<typeof createSqliteActorBudgetStore>;
+  readonly store: Pick<ReturnType<typeof createSqliteActorBudgetStore>, "snapshot" | "reserve" | "settle">;
   readonly client: ReturnType<typeof createOpenAIResponsesClient>;
   readonly models: () => readonly AiActorModelMetadata[];
   /** Synchronous trusted host admission, rechecked before I/O and delivery. */
@@ -34,7 +29,10 @@ export interface ActorTextDispatcherOptions {
   readonly nowUtcMs?: () => number;
   readonly now?: () => number;
   readonly availabilityTtlMs?: number;
-  readonly policy?: Partial<AiActorModelRoutingPolicy>;
+  /** Required site-owned selection. Returning undefined permits no dispatch.
+   * The engine revalidates the selected model; callback quotes never grant spend.
+   */
+  readonly chooseModel: (input: AiActorModelRoutingInput, context: Readonly<{actorKey:string}>) => string | undefined;
 }
 export type ActorTextDispatchResult =
   | {
@@ -60,18 +58,17 @@ class Stopped extends Error {
  * original deadline. Late accounting may settle accepted work, never redispatch.
  */
 export function createActorTextDispatcher(options: ActorTextDispatcherOptions) {
+  if (typeof options.chooseModel !== "function")
+    throw Error("Explicit host model choice is required");
   options = Object.freeze({
     ...options,
     models: options.models.bind(options),
     admit: options.admit.bind(options),
-    policy: options.policy ? Object.freeze({ ...options.policy }) : undefined,
+    chooseModel: options.chooseModel.bind(options),
     store: Object.freeze({
       snapshot: options.store.snapshot.bind(options.store),
       reserve: options.store.reserve.bind(options.store),
       settle: options.store.settle.bind(options.store),
-      observeInteraction: options.store.observeInteraction.bind(options.store),
-      recentInteractions: options.store.recentInteractions.bind(options.store),
-      close: options.store.close.bind(options.store),
     }),
     client: Object.freeze({
       listModels: options.client.listModels.bind(options.client),
@@ -130,8 +127,8 @@ export function createActorTextDispatcher(options: ActorTextDispatcherOptions) {
         )
           return local("invalid-input");
         check();
-        if (request.kind !== "dialogue")
-          return local("unsupported-interaction");
+        if (!Number.isSafeInteger(request.requiredQuality) || request.requiredQuality < 1)
+          return local("invalid-input");
         if (!options.admit()) return local("disabled");
         const stopped = new Promise<ActorTextDispatchResult>((resolve) => {
           const stop = (reason: string) => {
@@ -153,17 +150,6 @@ export function createActorTextDispatcher(options: ActorTextDispatcherOptions) {
         const work = async (): Promise<ActorTextDispatchResult> => {
           try {
             check();
-            const observation = options.store.observeInteraction({
-              actorKey: request.actorKey,
-              occurrenceId: request.occurrenceId,
-              occurredAtUtcMs: request.occurredAtUtcMs,
-              nowUtcMs: utc(),
-            });
-            if (
-              observation.status !== "recorded" &&
-              observation.status !== "duplicate"
-            )
-              return local("observation");
             if (
               !availability ||
               now() < availableAt ||
@@ -181,13 +167,9 @@ export function createActorTextDispatcher(options: ActorTextDispatcherOptions) {
             if (snapshot.status !== "ready") return local("budget-store");
             const routeInput: AiActorModelRoutingInput = {
               enabled: true,
-              actor: {
-                importance: request.importance,
-                recentInteractions: observation.recentInteractions,
-              },
               interaction: {
                 kind: "dialogue",
-                complexity: request.complexity,
+                requiredQuality: request.requiredQuality,
                 inputTokens:
                   new TextEncoder().encode(JSON.stringify(request.messages))
                     .byteLength + 512,
@@ -197,9 +179,17 @@ export function createActorTextDispatcher(options: ActorTextDispatcherOptions) {
               availableModelIds: availability,
               remainingBudgetNanoUsd: snapshot.remainingNanoUsd,
               nowUtcMs: utc(),
-              policy: options.policy,
             };
-            const initial = selectActorModelRoute(routeInput);
+            const chosen = options.chooseModel(structuredClone(routeInput),
+              Object.freeze({actorKey:request.actorKey}));
+            check();
+            if (typeof chosen !== "string") {
+              const diagnostic = selectActorModelRoute(routeInput);
+              return local(diagnostic.status === "local" ? diagnostic.reason : "no-selected-model");
+            }
+            const initial = selectActorModelRoute({
+              ...routeInput, models: models.filter(model => model.modelId === chosen),
+            });
             if (initial.status !== "selected") return local(initial.reason);
             const modelRequest = Object.freeze({
               ...context,

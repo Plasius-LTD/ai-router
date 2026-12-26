@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { createSqliteActorBudgetStore } from "../src/node/actor-budget-sqlite.js";
 import { createActorTextDispatcher } from "../src/node/actor-text-dispatcher.js";
+import {selectActorModelRoute, type AiActorModelRoutingInput} from "../src/actor-model-routing.js";
 import type {
   OpenAIResponsesTextRequest,
   OpenAIResponsesTextResult,
@@ -53,6 +54,10 @@ function fixture() {
   const options = {
     store,
     client,
+    chooseModel: (input: AiActorModelRoutingInput) => {
+      const route=selectActorModelRoute(input);
+      return route.status === "selected" ? route.modelId : undefined;
+    },
     admit: () => enabled,
     nowUtcMs: () => 1000,
     models: () => [
@@ -71,12 +76,8 @@ function fixture() {
   };
   const request = () => ({
     requestId: "generation-one",
-    occurrenceId: "turn-one",
-    occurredAtUtcMs: 1000,
     actorKey: "character",
-    importance: "system" as const,
-    kind: "dialogue" as const,
-    complexity: "normal" as const,
+    requiredQuality: 1,
     maximumOutputTokens: 64,
     messages: [{ role: "user" as const, content: "Is the lantern lit?" }],
     deadlineAtMs: performance.now() + 250,
@@ -120,7 +121,7 @@ describe("bounded actor text dispatch", () => {
     });
     expect(s.client.completeText).toHaveBeenCalledTimes(1);
   });
-  it("does not promote duplicate occurrences or redispatch the same model request", async () => {
+  it("does not infer qualifying observations or redispatch the same model request", async () => {
     const s = fixture();
     await s.dispatcher.execute(s.request());
     expect(await s.dispatcher.execute(s.request())).toMatchObject({
@@ -131,21 +132,38 @@ describe("bounded actor text dispatch", () => {
     expect(s.client.completeText).toHaveBeenCalledTimes(2);
     expect(
       s.store.recentInteractions({ actorKey: "character", nowUtcMs: 1000 }),
-    ).toMatchObject({ recentInteractions: 1 });
+    ).toMatchObject({ recentInteractions: 0 });
     expect(s.client.listModels).toHaveBeenCalledTimes(1);
   });
-  it("never uses cloud for actions, ambient calls or disabled admission", async () => {
-    const s = fixture();
-    for (const kind of ["action", "ambient"] as const)
-      expect(
-        await s.dispatcher.execute({ ...s.request(), kind }),
-      ).toMatchObject({ status: "local" });
-    s.disable();
-    expect(await s.dispatcher.execute(s.request())).toMatchObject({
-      status: "local",
-      reason: "disabled",
-    });
+  it("cannot dispatch without explicit host admission or a model-choice callback", async () => {
+    const s=fixture();s.disable();
+    expect(await s.dispatcher.execute(s.request())).toMatchObject({status:"local",reason:"disabled"});
     expect(s.client.listModels).not.toHaveBeenCalled();
+    expect(s.client.completeText).not.toHaveBeenCalled();
+    expect(()=>createActorTextDispatcher({...s.options,chooseModel:undefined as never})).toThrow(/host model choice/i);
+  });
+  it("honours a qualified non-cheapest host choice without substituting its own policy", async () => {
+    const s=fixture();
+    const dispatcher=createActorTextDispatcher({...s.options,models:()=>[{...s.options.models()[0]!,modelId:"cheaper",inputNanoUsdPerToken:0,outputNanoUsdPerToken:0},...s.options.models()],chooseModel:()=>"fixture-model"});
+    s.client.listModels.mockResolvedValue({status:"completed",dispatch:"attempted",modelIds:["cheaper","fixture-model"]});
+    expect(await dispatcher.execute(s.request())).toMatchObject({status:"completed",model:"fixture-model"});
+    expect(s.client.completeText.mock.calls[0]?.[0].model).toBe("fixture-model");
+  });
+  it("isolates the engine metadata and requirements from mutations inside host selection", async () => {
+    const s=fixture();
+    const dispatcher=createActorTextDispatcher({...s.options,chooseModel:input=>{
+      (input.models[0] as {inputNanoUsdPerToken:number}).inputNanoUsdPerToken=0;
+      (input.interaction as {requiredQuality:number}).requiredQuality=999;
+      return "fixture-model";
+    }});
+    expect(await dispatcher.execute(s.request())).toMatchObject({status:"completed",accountedCostNanoUsd:20});
+    expect(s.store.snapshot(1000)).toMatchObject({accountedNanoUsd:20});
+  });
+  it("rejects an unavailable chosen model and missing quality before inference", async () => {
+    const s=fixture();
+    const dispatcher=createActorTextDispatcher({...s.options,chooseModel:()=>"unavailable"});
+    expect(await dispatcher.execute(s.request())).toMatchObject({status:"local"});
+    expect(await s.dispatcher.execute({...s.request(),requiredQuality:undefined as never})).toMatchObject({status:"local",reason:"invalid-input"});
     expect(s.client.completeText).not.toHaveBeenCalled();
   });
   it("rechecks admission and preserves immutable counted messages", async () => {

@@ -7,29 +7,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 - **Added**
-  - Automatic actor dialogue/speech model selection from qualified available
-    models using host importance, complexity and interaction frequency, without
-    treating model quality as semantic confidence (Story2672 / Task75).
-  - Public Node text dispatch over the released client, immutable counted
-    messages, cached availability, original complete deadline and atomic budget
-    reservation/settlement. Bind observations to original occurrence time so
-    cleanup cannot re-age delayed deliveries.
-  - A private Node SQLite project/month reservation ledger with exact integer
-    nano-USD, atomic caps, immutable request bindings, conservative rollover,
-    retained ambiguous costs and bounded host observations. Preserve native
-    `node:sqlite` imports and qualify actual ESM/CJS interoperation under coverage.
-
+  - Generic host-directed model quotation and bounded text dispatch. Require
+    explicit host quality requirements and a model-choice callback; preserve
+    availability, price, context, exact-count and budget validation of that choice.
+  - Durable Node SQLite reservations, scoped observations, conservative monthly
+    accounting and synced safety fences that survive contention and restart.
 - **Changed**
-  - (placeholder)
-
+  - Keep application model/voice choices, promotion rules, interaction usage,
+    price catalogue, monetary allowance and credentials exclusively in the host.
+    The unreleased actor API has no site-specific defaults or implicit observations.
 - **Fixed**
-  - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage. Persist an independent
-    synced safety marker so SQLite writer contention cannot lose that fence.
-
+  - Retain original observation times through cleanup/redelivery and fence
+    safely priced usage overruns even during a competing SQLite write transaction.
 - **Security**
-  - Reuse released `@plasius/glob` for the native coverage consumer to avoid the
-    vulnerable transitive glob; retain all existing coverage and release gates.
+  - Use released `@plasius/glob` for native coverage without weakening gates.
+    Public runtime configuration is injected; private env/ledger data is not
+    included in source or publish artifacts.
 
 ## [0.1.17] - 2026-12-13
 
