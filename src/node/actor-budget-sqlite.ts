@@ -327,23 +327,42 @@ export function createSqliteActorBudgetStore(input: SqliteActorBudgetOptions) {
     observeInteraction(request: {
       readonly actorKey: string;
       readonly occurrenceId: string;
+      /** Original immutable host occurrence time, never refreshed on delivery. */
+      readonly occurredAtUtcMs: number;
       readonly nowUtcMs: number;
     }) {
       return transaction(
         request.nowUtcMs,
         () => {
-          if (!key(request.actorKey) || !key(request.occurrenceId))
+          if (
+            !key(request.actorKey) ||
+            !key(request.occurrenceId) ||
+            !integer(request.occurredAtUtcMs) ||
+            request.occurredAtUtcMs > request.nowUtcMs
+          )
             return fail("invalid-input");
           const cutoff = Math.max(
             0,
             request.nowUtcMs - options.interactionWindowMs,
           );
+          if (request.occurredAtUtcMs <= cutoff)
+            return {
+              status: "expired" as const,
+              recentInteractions: recentCount(
+                request.actorKey,
+                request.nowUtcMs,
+              ),
+            };
           const prior = db
             .prepare(
-              "SELECT actor_key FROM actor_budget_interactions WHERE scope=? AND occurrence_id=?",
+              "SELECT actor_key,occurred_utc FROM actor_budget_interactions WHERE scope=? AND occurrence_id=?",
             )
             .get(scope, request.occurrenceId);
-          if (prior && prior.actor_key !== request.actorKey)
+          if (
+            prior &&
+            (prior.actor_key !== request.actorKey ||
+              prior.occurred_utc !== request.occurredAtUtcMs)
+          )
             return { status: "conflict" as const };
           if (!prior) {
             db.prepare(
@@ -365,7 +384,7 @@ export function createSqliteActorBudgetStore(input: SqliteActorBudgetOptions) {
               scope,
               request.occurrenceId,
               request.actorKey,
-              request.nowUtcMs,
+              request.occurredAtUtcMs,
             );
           }
           const recentInteractions = recentCount(

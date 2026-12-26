@@ -5,6 +5,8 @@ export type AiActorModelQuality = 1 | 2 | 3 | 4;
  */
 export interface AiActorModelMetadata {
   readonly modelId: string;
+  /** Host preference used only when qualified maximum costs are identical. */
+  readonly priority?: number;
   readonly capabilities: readonly AiActorModelCapability[];
   readonly quality: AiActorModelQuality;
   readonly contextTokens: number;
@@ -148,6 +150,7 @@ export function selectActorModelRoute(
       if (
         !model ||
         !id(model.modelId) ||
+        (model.priority !== undefined && !nonnegative(model.priority)) ||
         occurrences.get(model.modelId) !== 1 ||
         !available.has(model.modelId) ||
         !Array.isArray(model.capabilities) ||
@@ -178,6 +181,8 @@ export function selectActorModelRoute(
     candidates.sort(
       (a, b) =>
         a.maximumCostNanoUsd - b.maximumCostNanoUsd ||
+        (a.model.priority ?? Number.MAX_SAFE_INTEGER) -
+          (b.model.priority ?? Number.MAX_SAFE_INTEGER) ||
         (a.model.modelId < b.model.modelId
           ? -1
           : a.model.modelId > b.model.modelId

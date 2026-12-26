@@ -10,8 +10,8 @@ permission. An initial input bound can rank candidates; generation requires an
 exact count and requote of the SAME immutable selected request.
 
 The Node-only domain adapter reuses actual SQLite immediate transactions and
-FULL durability. No generic storage engine, private game implementation, network
-sender, model inference or wall/world-clock reader is added. The host supplies
+FULL durability. The public text dispatcher invokes the released AI client; no
+provider transport or private game copy is added. The host supplies
 real UTC. Project/request binding survives restart and duplicate delivery.
 Conservative accounted charges are distinct from provider invoice evidence.
 All unresolved reservations survive month rollover; late results also account
@@ -27,7 +27,11 @@ Requirements tests cover:
   request binding, restart, retained uncertainty, settlement/redelivery conflicts,
   clock rollback, month rollover and accounting overruns;
 - scoped observation counts, bounded cleanup without reservation deletion,
-  owner-only files and closed/invalid stores;
+  immutable occurrence times after cleanup/redelivery, owner-only files and
+  closed/invalid stores;
+- public text orchestration with frozen counted input, original deadline,
+  no late dispatch, cached availability, admission rechecks, no duplicate model
+  request and no counted-turn inflation on rewrites; unknown billing stays held;
 - actual built ESM/CJS interoperability through public exports. Native coverage
   evaluates the changed build config; the final LCOV combines its disjoint source
   records with Vitest. Native `node:` imports must survive bundling. The root

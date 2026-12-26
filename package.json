@@ -37,7 +37,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage && npm run test:coverage:native && node -e 'const fs=require(\"node:fs\");fs.appendFileSync(\"coverage/lcov.info\",fs.readFileSync(\"coverage/native/lcov.info\"))'",
+    "test:coverage": "vitest run --coverage",
+    "posttest:coverage": "npm run test:coverage:native && node -e 'const fs=require(\"node:fs\");fs.appendFileSync(\"coverage/lcov.info\",fs.readFileSync(\"coverage/native/lcov.info\"))'",
     "test:coverage:native": "c8 --include tsup.config.ts --exclude-after-remap --check-coverage --lines 80 --functions 80 --branches 80 --statements 80 --reporter=text --reporter=lcov --reports-dir coverage/native node --test tests/package-entry.test.mjs",
     "audit:eslint": "eslint . --max-warnings=0",
     "audit:deps": "npm ls --all --omit=optional --omit=peer > /dev/null 2>&1 || true",
@@ -62,6 +63,14 @@
   "dependencies": {
     "@plasius/ai-providers": "^0.1.17"
   },
+  "peerDependencies": {
+    "@plasius/ai": "^1.5.1"
+  },
+  "peerDependenciesMeta": {
+    "@plasius/ai": {
+      "optional": true
+    }
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Plasius-LTD/ai-router.git"
@@ -72,6 +81,7 @@
   "homepage": "https://github.com/Plasius-LTD/ai-router#readme",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@plasius/ai": "1.5.1",
     "@plasius/ai-config": "^0.1.17",
     "@types/node": "^26.6.6",
     "@typescript-eslint/eslint-plugin": "^8.73.0",

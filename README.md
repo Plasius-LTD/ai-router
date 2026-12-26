@@ -51,7 +51,8 @@ supported speech. The host supplies actor importance (`system`, `key`,
 `ordinary`), qualifying interaction count, complexity, a token allowance,
 reviewed unexpired model metadata, account availability and remaining budget.
 It chooses the least quoted cost meeting the required quality/capability,
-context and output limits, with stable lexical tie-breaking. All suitable
+context and output limits. Equal quotes use optional host `priority` (lower is
+preferred), then stable lexical tie-breaking. All suitable
 available models may participate. Unknown/ambiguous metadata stays unavailable.
 
 Importance floors and the frequency threshold are configurable. Quality bands
@@ -91,12 +92,28 @@ and provider credit balances are not observable through this local store.
 
 `observeInteraction` records a bounded host occurrence; `recentInteractions`
 reads the current window without counting a speech-render retry as new activity.
+Every occurrence supplies immutable `occurredAtUtcMs` separately from current
+delivery time. Expired deliveries cannot become fresh after cleanup; a changed
+original time conflicts while retained. The host authenticates original time
+rather than accepting a player-supplied timestamp.
 These are routing observations, not action queues or authoritative world memory.
 Only the host may authenticate/record them. Expired observation cleanup never
 deletes reservation fences. SQLite contention uses zero busy wait and no retry;
 unavailable storage falls back locally. Close the store with its owner lifecycle.
 
 See [ADR0004](docs/adrs/adr-0004-actor-model-selection-and-durable-monthly-budget.md).
+
+`createActorTextDispatcher` from the Node entry composes the released
+`@plasius/ai` client (optional peer 1.5.1+) with this ledger. It caches bounded
+account availability, freezes messages, selects/counts/requotes the same model,
+rechecks host admission and reserves before generation. Every stage shares the
+original deadline/abort signal; even a stalled injected provider cannot authorize
+a late new dispatch. Failed attempted calls retain their reserve; valid late
+usage may reconcile charges but cannot deliver expired text. Request IDs identify
+model invocations, while immutable occurrence IDs/times identify user turns, so
+a rewrite does not count the same interaction twice. Authenticated views, output
+moderation and final world authority remain the application's responsibility.
+Root routing needs no OpenAI peer.
 
 ## Development
 

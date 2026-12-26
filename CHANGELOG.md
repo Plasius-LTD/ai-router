@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Automatic actor dialogue/speech model selection from qualified available
     models using host importance, complexity and interaction frequency, without
     treating model quality as semantic confidence (Story2672 / Task75).
+  - Public Node text dispatch over the released client, immutable counted
+    messages, cached availability, original complete deadline and atomic budget
+    reservation/settlement. Bind observations to original occurrence time so
+    cleanup cannot re-age delayed deliveries.
   - A private Node SQLite project/month reservation ledger with exact integer
     nano-USD, atomic caps, immutable request bindings, conservative rollover,
     retained ambiguous costs and bounded host observations. Preserve native

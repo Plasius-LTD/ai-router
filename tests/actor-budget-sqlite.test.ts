@@ -54,6 +54,48 @@ afterEach(async () => {
 });
 
 describe("durable project/month actor budget", () => {
+  it("does not re-age an expired occurrence after cleanup or accept a changed original time", () => {
+    const store = fixture().open();
+    store.observeInteraction({
+      actorKey: "actor",
+      occurrenceId: "A",
+      occurredAtUtcMs: DEC,
+      nowUtcMs: DEC,
+    });
+    store.observeInteraction({
+      actorKey: "actor",
+      occurrenceId: "B",
+      occurredAtUtcMs: DEC + 1001,
+      nowUtcMs: DEC + 1001,
+    });
+    expect(
+      store.observeInteraction({
+        actorKey: "actor",
+        occurrenceId: "A",
+        occurredAtUtcMs: DEC,
+        nowUtcMs: DEC + 1002,
+      }),
+    ).toMatchObject({ status: "expired", recentInteractions: 1 });
+    expect(
+      store.observeInteraction({
+        actorKey: "actor",
+        occurrenceId: "B",
+        occurredAtUtcMs: DEC + 1002,
+        nowUtcMs: DEC + 1002,
+      }),
+    ).toMatchObject({ status: "conflict" });
+    expect(
+      store.observeInteraction({
+        actorKey: "actor",
+        occurrenceId: "future",
+        occurredAtUtcMs: DEC + 2000,
+        nowUtcMs: DEC + 1002,
+      }),
+    ).toMatchObject({ status: "unavailable", reason: "invalid-input" });
+    expect(
+      store.recentInteractions({ actorKey: "actor", nowUtcMs: DEC + 1002 }),
+    ).toMatchObject({ recentInteractions: 1 });
+  });
   it("opens an existing consistent ledger without a startup write while a writer is busy", () => {
     const f = fixture(),
       first = f.open();
@@ -285,6 +327,7 @@ describe("durable project/month actor budget", () => {
       store.observeInteraction({
         actorKey: "actor",
         occurrenceId: "first",
+        occurredAtUtcMs: DEC,
         nowUtcMs: DEC,
       }),
     ).toMatchObject({ status: "recorded", recentInteractions: 1 });
@@ -292,6 +335,7 @@ describe("durable project/month actor budget", () => {
       store.observeInteraction({
         actorKey: "actor",
         occurrenceId: "first",
+        occurredAtUtcMs: DEC,
         nowUtcMs: DEC,
       }),
     ).toMatchObject({ status: "duplicate", recentInteractions: 1 });
@@ -299,17 +343,20 @@ describe("durable project/month actor budget", () => {
       store.observeInteraction({
         actorKey: "other",
         occurrenceId: "first",
+        occurredAtUtcMs: DEC,
         nowUtcMs: DEC,
       }),
     ).toMatchObject({ status: "conflict" });
     store.observeInteraction({
       actorKey: "actor",
       occurrenceId: "second",
+      occurredAtUtcMs: DEC,
       nowUtcMs: DEC,
     });
     store.observeInteraction({
       actorKey: "actor",
       occurrenceId: "third",
+      occurredAtUtcMs: DEC,
       nowUtcMs: DEC,
     });
     expect(
@@ -319,6 +366,7 @@ describe("durable project/month actor budget", () => {
       store.observeInteraction({
         actorKey: "actor",
         occurrenceId: "fourth",
+        occurredAtUtcMs: DEC,
         nowUtcMs: DEC,
       }),
     ).toMatchObject({ status: "unavailable", reason: "capacity" });
@@ -326,6 +374,7 @@ describe("durable project/month actor budget", () => {
       store.observeInteraction({
         actorKey: "actor",
         occurrenceId: "later",
+        occurredAtUtcMs: DEC + 1001,
         nowUtcMs: DEC + 1001,
       }),
     ).toMatchObject({ status: "recorded", recentInteractions: 1 });

@@ -115,6 +115,11 @@ describe("automatic actor model selection", () => {
       }),
     ).toMatchObject({ status: "local", reason: "no-qualified-model" });
   });
+  it("prefers the configured newer model when qualified costs are identical", () => {
+    const request = input();
+    const tied = [{ ...models[0]!, modelId: "a-older", priority: 2 }, { ...models[0]!, modelId: "z-newer", priority: 1 }];
+    expect(selectActorModelRoute({ ...request, models: tied, availableModelIds: tied.map((m) => m.modelId) })).toMatchObject({ status: "selected", modelId: "z-newer" });
+  });
   it("does not route actions or ambient callouts to cloud or invent confidence", () => {
     const request = input(),
       before = structuredClone(request);
@@ -156,6 +161,8 @@ describe("automatic actor model selection", () => {
       { ...models[0]!, maximumOutputTokens: 127 },
       { ...models[0]!, capabilities: ["speech" as const] },
       { ...models[0]!, pricingRevision: "" },
+      { ...models[0]!, priority: -1 },
+      { ...models[0]!, priority: Number.NaN },
     ])
       expect(
         selectActorModelRoute({ ...request, models: [model] }),

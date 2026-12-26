@@ -65,6 +65,17 @@ interaction observations, never credentials, raw prompts, dialogue or audio.
 Observation history is bounded/configurable and cannot delete budget fences.
 The host observes authenticated qualifying interactions, never client-supplied
 importance/counts, and supplies real UTC independently of MCC world time.
+Original occurrence UTC is immutable and separate from delivery time. Reject
+future/expired deliveries and changed retained timestamps; retries cannot become
+fresh after cleanup. Shape alone does not authenticate the original timestamp.
+
+The Node text dispatcher composes the released AI client and ledger publicly,
+instead of putting a reusable count/requote/reserve/dispatch pipeline in a game.
+Cache bounded account availability and detach/freeze messages. Recheck host
+admission, retain one original deadline across all stages and forbid late new
+dispatch even if a provider ignores cancellation. Late verified usage may settle
+accepted work without delivering expired dialogue. No provider error or model
+reply establishes authority or frees an ambiguous charge.
 
 ## Qualification
 
