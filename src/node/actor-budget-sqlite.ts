@@ -3,9 +3,12 @@ import {
   chmodSync,
   closeSync,
   constants,
+  existsSync,
+  fsyncSync,
   mkdirSync,
   openSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -84,7 +87,8 @@ export function createSqliteActorBudgetStore(input: SqliteActorBudgetOptions) {
   )
     throw Error("Invalid actor budget configuration");
   const filePath = resolve(options.filePath),
-    scope = options.projectScope;
+    scope = options.projectScope,
+    fencePath = filePath + ".overrun";
   mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 });
   closeSync(
     openSync(
@@ -95,7 +99,33 @@ export function createSqliteActorBudgetStore(input: SqliteActorBudgetOptions) {
   );
   chmodSync(filePath, 0o600);
   const db = new DatabaseSync(filePath);
-  let closed = false;
+  let closed = false, safetyFenced = false;
+  // A committed reservation can report an overrun while SQLite's writer is
+  // busy. Persist that safety evidence independently; never wait for its lock.
+  function fenceOverrun(): { readonly status: "blocked" } | Failure {
+    safetyFenced = true;
+    let descriptor: number | undefined, directory: number | undefined;
+    try {
+      try {
+        descriptor = openSync(fencePath,
+          constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
+          0o600);
+        writeFileSync(descriptor, "actor-budget-overrun-v1\n");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        descriptor = openSync(fencePath, constants.O_RDONLY | constants.O_NOFOLLOW);
+      }
+      fsyncSync(descriptor);
+      directory = openSync(dirname(filePath), constants.O_RDONLY | constants.O_DIRECTORY);
+      fsyncSync(directory);
+      return Object.freeze({ status: "blocked" });
+    } catch {
+      return Object.freeze({ status: "unavailable", reason: "fence" });
+    } finally {
+      if (descriptor !== undefined) closeSync(descriptor);
+      if (directory !== undefined) closeSync(directory);
+    }
+  }
   try {
     db.exec(`PRAGMA busy_timeout=0; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA wal_autocheckpoint=32;
       CREATE TABLE IF NOT EXISTS actor_budget_projects(scope TEXT PRIMARY KEY, ceiling INTEGER NOT NULL, last_utc INTEGER NOT NULL, blocked INTEGER NOT NULL DEFAULT 0);
@@ -142,6 +172,7 @@ export function createSqliteActorBudgetStore(input: SqliteActorBudgetOptions) {
     let begun = false;
     try {
       if (closed) return fail("closed");
+      if (safetyFenced || existsSync(fencePath)) return fail("blocked");
       const period = month(utc);
       capacity(reservedBytes);
       db.exec("BEGIN IMMEDIATE");
@@ -263,6 +294,23 @@ export function createSqliteActorBudgetStore(input: SqliteActorBudgetOptions) {
       });
     },
     settle(request: ActorBudgetSettlement) {
+      // The maximum/fingerprint binding is immutable after reservation. WAL
+      // permits reading it while another connection holds BEGIN IMMEDIATE.
+      // Publish the fail-closed marker BEFORE trying a contended SQL mutation.
+      if (!closed && request.dispatch === "attempted" &&
+          key(request.requestId) && key(request.fingerprint) &&
+          integer(request.accountedCostNanoUsd)) {
+        try {
+          const prior = db.prepare(
+            "SELECT fingerprint,maximum FROM actor_budget_reservations WHERE scope=? AND request_id=?",
+          ).get(scope, request.requestId);
+          if (prior && prior.fingerprint === request.fingerprint &&
+              integer(prior.maximum) && request.accountedCostNanoUsd > prior.maximum)
+            return fenceOverrun();
+        } catch {
+          return Object.freeze({ status: "unavailable" as const, reason: "store" });
+        }
+      }
       return transaction(request.nowUtcMs, (period) => {
         if (
           !key(request.requestId) ||

@@ -96,6 +96,21 @@ describe("durable project/month actor budget", () => {
       store.recentInteractions({ actorKey: "actor", nowUtcMs: DEC + 1002 }),
     ).toMatchObject({ recentInteractions: 1 });
   });
+  it("persists an overrun fence independently of a competing SQLite writer", () => {
+    const f = fixture(1000), store = f.open();
+    const held = reservation("overrun", 138);
+    expect(store.reserve(held)).toMatchObject({status:"reserved"});
+    const writer = new DatabaseSync(f.filePath);
+    writer.exec("BEGIN IMMEDIATE");
+    try {
+      expect(store.settle({...held,dispatch:"attempted",accountedCostNanoUsd:139})).toMatchObject({status:"blocked"});
+      expect(store.settle({...held,dispatch:"attempted",accountedCostNanoUsd:139})).toMatchObject({status:"blocked"});
+      expect(statSync(f.filePath+".overrun").mode & 0o777).toBe(0o600);
+    } finally { writer.exec("ROLLBACK"); writer.close(); }
+    store.close();
+    const reopened = f.open();
+    expect(reopened.reserve(reservation("later",862))).toMatchObject({status:"unavailable",reason:"blocked"});
+  });
   it("opens an existing consistent ledger without a startup write while a writer is busy", () => {
     const f = fixture(),
       first = f.open();

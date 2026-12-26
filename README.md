@@ -82,6 +82,13 @@ rates. Snapshot `accountedNanoUsd` is local conservative accounting, not an
 invoice. Missing billing evidence retains the complete reservation. A later
 `not-started` assertion cannot release an already attempted uncertain call.
 An overrun contradicting the reservation fences future dispatch for review.
+The private `<filePath>.overrun` marker is written and file/directory-synced
+before contended SQL settlement. Its presence blocks EVERY project sharing that
+ledger file, including already-open connections and restarts; ordinary write
+contention cannot discard this evidence. Keep the marker with the database and
+never delete it to recover capacity. Reconciliation requires authoritative
+billing review, not a timeout/reset. If marker persistence fails, the current
+owner remains blocked and reports unavailable; storage recovery needs review.
 
 The ledger uses real UTC calendar months independently of game time. Outstanding
 reservations from every month reduce current capacity. A cross-month completion

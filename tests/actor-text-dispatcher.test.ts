@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import { createSqliteActorBudgetStore } from "../src/node/actor-budget-sqlite.js";
 import { createActorTextDispatcher } from "../src/node/actor-text-dispatcher.js";
 import type {
@@ -220,6 +221,21 @@ describe("bounded actor text dispatch", () => {
       try { expect(reopened.snapshot(1000)).toMatchObject({status:"unavailable",reason:"blocked"}); }
       finally { reopened.close(); }
     }
+  });
+  it("keeps a reported overrun fenced when another SQLite writer prevents settlement", async () => {
+    const s = fixture(), writer = new DatabaseSync(join(s.directory,"budget.sqlite"));
+    s.client.completeText.mockImplementation(async () => {
+      writer.exec("BEGIN IMMEDIATE");
+      return {status:"completed",dispatch:"attempted",model:"fixture-model",text:"fixture",usage:{inputTokens:11,outputTokens:64,totalTokens:75}};
+    });
+    try {
+      expect(await s.dispatcher.execute(s.request())).toMatchObject({status:"local",reason:"accounting"});
+      expect(s.store.snapshot(1000)).toMatchObject({status:"unavailable",reason:"blocked"});
+    } finally { writer.exec("ROLLBACK"); writer.close(); }
+    s.store.close();
+    const reopened=createSqliteActorBudgetStore({filePath:join(s.directory,"budget.sqlite"),projectScope:"test-project",monthlyLimitNanoUsd:100000});
+    try { expect(reopened.reserve({requestId:"later",fingerprint:"later",maximumCostNanoUsd:99862,nowUtcMs:1000})).toMatchObject({status:"unavailable",reason:"blocked"}); }
+    finally { reopened.close(); }
   });
   it("rejects invalid usage without releasing its attempted reservation", async () => {
     const s = fixture();

@@ -24,7 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - Reuse released `@plasius/glob` for the native coverage consumer to avoid the
@@ -42,7 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -59,7 +61,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -76,7 +79,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -93,7 +97,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -110,7 +115,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -127,7 +133,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -144,7 +151,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -176,7 +184,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -196,7 +205,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - Pinned patched transitive npm dependencies to clear the current audit baseline.
@@ -212,7 +222,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -227,7 +238,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -242,7 +254,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -257,7 +270,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)
@@ -290,7 +304,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Fixed**
   - Route structurally valid reported cost overruns through durable blocking
-    settlement before rejecting mismatched input/output usage.
+    settlement before rejecting mismatched input/output usage. Persist an independent
+    synced safety marker so SQLite writer contention cannot lose that fence.
 
 - **Security**
   - (placeholder)

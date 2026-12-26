@@ -25,7 +25,9 @@ Requirements tests cover:
   ambiguous models, exact budget boundaries, overflow and stable ordering;
 - independent-process SQLite competition and successful child exit, atomic
   request binding, restart, retained uncertainty, settlement/redelivery conflicts,
-  clock rollback, month rollover and accounting overruns;
+  clock rollback, month rollover and accounting overruns, including a competing
+  actual SQLite writer during completion and durable marker enforcement after
+  reopen;
 - scoped observation counts, bounded cleanup without reservation deletion,
   immutable occurrence times after cleanup/redelivery, owner-only files and
   closed/invalid stores;

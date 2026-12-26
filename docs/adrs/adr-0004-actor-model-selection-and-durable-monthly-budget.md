@@ -55,7 +55,15 @@ settlement month plus ALL unresolved reservations, including earlier months.
 A result completing across a month boundary is conservatively charged against
 both affected months; this prevents rollover from freeing in-flight capacity.
 Actual settlement cannot exceed its reserved maximum; mismatches fail closed
-and require reconciliation. Local managed-host accounting cannot observe spend
+and require reconciliation. A recognized overrun is persisted before SQL writer
+acquisition: the immutable committed reservation is readable under WAL, and a
+private ledger-wide `.overrun` marker is created independently with exclusive
+no-follow open, file fsync and parent-directory fsync. Existing connections and
+restarted owners reject all projects sharing the ledger while any marker exists.
+No custom lock, busy wait or SQL retry is introduced. Contention cannot discard
+the safety evidence. Failed marker persistence blocks the current owner and
+requires storage/billing review; no automatic reset or invented settlement.
+Preserve the marker alongside its database through backup/restore. Local managed-host accounting cannot observe spend
 from unrelated clients or establish provider free-credit balance/invoice timing.
 
 The adapter uses immediate SQLite transactions, FULL synchronous durability and
