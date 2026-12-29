@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 - **Added**
+  - (placeholder)
+
+- **Changed**
+  - (placeholder)
+
+- **Fixed**
+  - (placeholder)
+
+- **Security**
+  - (placeholder)
+
+## [0.3.0] - 2026-12-29
+
+- **Added**
   - Optional portable `allowances` entry for background-funded atomic monthly
     budgets, synchronous inference admission and cumulative usage reports.
     Retain uncertain liabilities across crashes and UTC-month rollover; project
@@ -344,3 +358,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [0.1.16]: https://github.com/Plasius-LTD/ai-router/releases/tag/v0.1.16
 [0.1.17]: https://github.com/Plasius-LTD/ai-router/releases/tag/v0.1.17
 [0.2.0]: https://github.com/Plasius-LTD/ai-router/releases/tag/v0.2.0
+[0.3.0]: https://github.com/Plasius-LTD/ai-router/releases/tag/v0.3.0
