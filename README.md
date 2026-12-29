@@ -1,5 +1,31 @@
 # @plasius/ai-router
 
+## Background-funded inference budgets
+
+The optional `@plasius/ai-router/allowances` entry keeps monthly accounting off
+the inference critical path. `createMonthlyAllowanceLedger` uses host-owned,
+strongly consistent read/CAS storage to reserve bounded worker envelopes in the
+background. Explicitly reconcile the opening month's spend before granting any
+allowance. `createFundedAllowance` performs synchronous per-call reservation and
+dispatch fencing within that already-funded envelope; it performs no I/O.
+
+Hosts quote validated worst-case integer nano-USD costs before dispatch, settle
+known usage, and asynchronously submit cumulative reports. Close an allowance
+before returning its known-unused funds. Unknown attempted charges survive
+expiry, process loss and UTC-month rollover; never recreate a spendable local
+handle from a reused grant or release funds merely because a lease expired.
+Duplicate global grant IDs return no spendable envelope. Storage deadlines may
+leave a committed grant; reconcile it rather than issuing an optimistic retry.
+
+The projection distinguishes confirmed spend and warning thresholds80/90/95,
+outstanding reservations, temporary reservation saturation, monthly exhaustion
+and next UTC reset. Hosts authenticate/revoke workers, evaluate current remote
+rollout, localize player notices and poll status independently of inference.
+This library does not read provider billing, select models, authorize players,
+implement a cloud database or guarantee spending by other clients sharing a key.
+The existing Node SQLite API remains single-host. See
+[ADR0005](docs/adrs/adr-0005-background-funded-budget-allowances.md).
+
 [![npm version](https://img.shields.io/npm/v/@plasius/ai-router.svg)](https://www.npmjs.com/package/@plasius/ai-router)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/Plasius-LTD/ai-router/ci.yml?branch=main&label=build&style=flat)](https://github.com/Plasius-LTD/ai-router/actions/workflows/ci.yml)
 [![coverage](https://img.shields.io/codecov/c/github/Plasius-LTD/ai-router)](https://codecov.io/gh/Plasius-LTD/ai-router)

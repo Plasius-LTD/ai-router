@@ -29,6 +29,11 @@
       "import": "./dist/node.js",
       "require": "./dist/node.cjs"
     },
+    "./allowances": {
+      "types": "./dist/budget-allowances.d.ts",
+      "import": "./dist/budget-allowances.js",
+      "require": "./dist/budget-allowances.cjs"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

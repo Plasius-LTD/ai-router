@@ -7,7 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 - **Added**
-  - (placeholder)
+  - Optional portable `allowances` entry for background-funded atomic monthly
+    budgets, synchronous inference admission and cumulative usage reports.
+    Retain uncertain liabilities across crashes and UTC-month rollover; project
+    confirmed-spend warnings separately from temporary reservations.
 
 - **Changed**
   - (placeholder)
