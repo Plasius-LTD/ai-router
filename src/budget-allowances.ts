@@ -47,6 +47,7 @@ interface LedgerRecord {
   confirmedSpendNanoUsd: number;
   updatedAtUtcMs: number;
   grants: StoredGrant[];
+  owners?: { owner: string; limitNanoUsd: number; openingSpendNanoUsd: number }[];
 }
 type Failure = { status: "unavailable" | "denied"; reason: string };
 const unavailable = (reason: string): Failure => ({ status: "unavailable", reason });
@@ -89,6 +90,9 @@ export function createMonthlyAllowanceLedger(options: {
   readonly scope: string;
   readonly limitNanoUsd: number;
   readonly maximumRecords?: number;
+  /** Server-derived billable owners, enforced atomically with the shared cap.
+   * Changing a persisted policy fails closed; never use a client-supplied list. */
+  readonly ownerLimits?: readonly { readonly owner: string; readonly limitNanoUsd: number }[];
   readonly store: BudgetRecordStore;
   readonly nowUtcMs?: () => number;
 }) {
@@ -96,6 +100,11 @@ export function createMonthlyAllowanceLedger(options: {
   const maximumRecords = options.maximumRecords ?? 2048;
   const clock = options.nowUtcMs ?? Date.now;
   if (!key(scope) || !positive(limitNanoUsd) || !positive(maximumRecords) || maximumRecords > 10000) throw Error("Invalid budget configuration");
+  const ownerLimits = options.ownerLimits === undefined ? undefined : (() => {
+    const value = options.ownerLimits;
+    if (!Array.isArray(value) || value.length < 1 || value.length > 128 || value.some(v => !plain(v) || !key(v.owner) || !positive(v.limitNanoUsd)) || new Set(value.map(v => v.owner)).size !== value.length) throw Error("Invalid owner configuration");
+    return value.map(v => ({ owner: v.owner, limitNanoUsd: v.limitNanoUsd })).sort((a, b) => a.owner.localeCompare(b.owner));
+  })();
   let active = 0, lastClock = 0;
   function parse(value: unknown): LedgerRecord {
     if (!plain(value) || value.version !== 1 || value.scope !== scope || value.limitNanoUsd !== limitNanoUsd ||
@@ -103,6 +112,8 @@ export function createMonthlyAllowanceLedger(options: {
       !integer(value.openingSpendNanoUsd) || !integer(value.confirmedSpendNanoUsd) || value.confirmedSpendNanoUsd < value.openingSpendNanoUsd || !integer(value.updatedAtUtcMs) ||
       value.month > monthOf(value.updatedAtUtcMs) ||
       !Array.isArray(value.grants) || value.grants.length > maximumRecords) throw Error("state");
+    if (ownerLimits === undefined ? value.owners !== undefined : !Array.isArray(value.owners) || value.owners.length !== ownerLimits.length || value.owners.some((v, i) => !plain(v) || v.owner !== ownerLimits[i]!.owner || v.limitNanoUsd !== ownerLimits[i]!.limitNanoUsd || !integer(v.openingSpendNanoUsd))) throw Error("owner-policy");
+    if (Array.isArray(value.owners) && sum(value.owners.map(v => v.openingSpendNanoUsd)) > value.openingSpendNanoUsd) throw Error("owner-opening");
     const ids = new Set<string>();
     for (const g of value.grants) {
       if (!validGrant(g) || !plain(g) || !integer(g.sequence) || !integer(g.spentNanoUsd) ||
@@ -133,6 +144,17 @@ export function createMonthlyAllowanceLedger(options: {
       resetsAtUtcMs: monthEnd(record.updatedAtUtcMs),
       state: accountedNanoUsd >= limitNanoUsd ? "exhausted" as const : chargedAndReserved >= limitNanoUsd ? "reserved" as const : "available" as const,
     };
+  }
+  function projectOwner(record: LedgerRecord, owner: string) {
+    const policy = record.owners?.find(v => v.owner === owner);
+    if (!policy) return null;
+    const grants = record.grants.filter(g => g.owner === owner);
+    const accountedNanoUsd = sum([policy.openingSpendNanoUsd, ...grants.filter(g => g.month === record.month).map(g => g.spentNanoUsd)]);
+    const outstandingNanoUsd = sum(grants.map(g => g.amountNanoUsd - g.spentNanoUsd - g.returnedNanoUsd));
+    const used = sum([accountedNanoUsd, outstandingNanoUsd]), limit = policy.limitNanoUsd;
+    return { owner, limitNanoUsd: limit, accountedNanoUsd, outstandingNanoUsd, remainingNanoUsd: Math.max(0, limit - used),
+      warningPercent: accountedNanoUsd >= limit ? 100 : accountedNanoUsd / limit >= .95 ? 95 : accountedNanoUsd / limit >= .9 ? 90 : accountedNanoUsd / limit >= .8 ? 80 : 0,
+      state: accountedNanoUsd >= limit ? "exhausted" as const : used >= limit ? "reserved" as const : "available" as const };
   }
   type Projection = ReturnType<typeof project>;
   type MutationResult<T> = { result: T; write?: LedgerRecord };
@@ -181,18 +203,31 @@ export function createMonthlyAllowanceLedger(options: {
     finally { clearTimeout(timer!); signal.removeEventListener("abort", abort); }
   }
   return Object.freeze({
-    openMonth(input: BudgetOperationContext & { openingSpendNanoUsd: number }) {
+    openMonth(input: BudgetOperationContext & { openingSpendNanoUsd: number; openingOwnerSpend?: readonly { readonly owner: string; readonly spentNanoUsd: number }[] }) {
       const opening = input.openingSpendNanoUsd;
+      const incoming = input.openingOwnerSpend;
+      const balances = Array.isArray(incoming) && incoming.length <= 128 && incoming.every(v => plain(v) && key(v.owner) && integer(v.spentNanoUsd)) ? incoming.map(v => ({ owner: v.owner, spentNanoUsd: v.spentNanoUsd })).sort((a, b) => a.owner.localeCompare(b.owner)) : undefined;
       return run<Projection | Failure>(input, (record, now) => {
         if (!integer(opening)) return { result: denied("invalid-input") };
+        if (ownerLimits === undefined ? incoming !== undefined : !balances || balances.length !== ownerLimits.length || balances.some((v, i) => v.owner !== ownerLimits[i]!.owner) || sum(balances.map(v => v.spentNanoUsd)) > opening) return { result: denied("invalid-input") };
+        const owners = ownerLimits?.map((v, i) => ({ ...v, openingSpendNanoUsd: balances![i]!.spentNanoUsd }));
         const month = monthOf(now);
-        if (record?.month === month) return { result: opening === record.openingSpendNanoUsd ? project(record) : denied("conflict") };
-        const write: LedgerRecord = { version: 1, scope, limitNanoUsd, month, openingSpendNanoUsd: opening, confirmedSpendNanoUsd: opening, updatedAtUtcMs: now, grants: record?.grants.filter(g => g.amountNanoUsd > g.spentNanoUsd + g.returnedNanoUsd) ?? [] };
+        if (record?.month === month) return { result: opening === record.openingSpendNanoUsd && JSON.stringify(owners) === JSON.stringify(record.owners) ? project(record) : denied("conflict") };
+        const write: LedgerRecord = { version: 1, scope, limitNanoUsd, month, openingSpendNanoUsd: opening, confirmedSpendNanoUsd: opening, updatedAtUtcMs: now, grants: record?.grants.filter(g => g.amountNanoUsd > g.spentNanoUsd + g.returnedNanoUsd) ?? [], ...(owners ? { owners } : {}) };
         return { result: project(write), write };
       });
     },
     snapshot(input: BudgetOperationContext) {
       return run<Projection | Failure>(input, (record, now) => ({ result: record?.month === monthOf(now) ? project(record) : denied("uninitialized") }));
+    },
+    snapshotOwner(input: BudgetOperationContext & { owner: string }) {
+      const owner = input.owner;
+      return run<Projection & { owner: NonNullable<ReturnType<typeof projectOwner>> } | Failure>(input, (record, now) => {
+        if (!key(owner)) return { result: denied("invalid-input") };
+        if (!record || record.month !== monthOf(now)) return { result: denied("uninitialized") };
+        const summary = projectOwner(record, owner);
+        return { result: summary ? { ...project(record), owner: summary } : denied("owner") };
+      });
     },
     grant(input: BudgetOperationContext & Omit<BudgetAllowanceGrant, "scope" | "month" | "issuedAtUtcMs">) {
       const captured = { id: input.id, owner: input.owner, generation: input.generation, amountNanoUsd: input.amountNanoUsd, expiresAtUtcMs: input.expiresAtUtcMs };
@@ -200,10 +235,13 @@ export function createMonthlyAllowanceLedger(options: {
         if (!record || record.month !== monthOf(now)) return { result: denied("uninitialized") };
         const grant: BudgetAllowanceGrant = { ...captured, scope, month: record.month, issuedAtUtcMs: now };
         if (!validGrant(grant)) return { result: denied("invalid-input") };
+        const owner = projectOwner(record, grant.owner);
+        if (ownerLimits && !owner) return { result: denied("owner") };
         const old = record.grants.find(g => g.id === captured.id);
         if (old) return { result: old.owner === grant.owner && old.generation === grant.generation && old.amountNanoUsd === grant.amountNanoUsd && old.expiresAtUtcMs === grant.expiresAtUtcMs ? { status: "duplicate" } : denied("conflict") };
         if (record.grants.length >= maximumRecords) return { result: denied("capacity") };
         if (project(record).remainingNanoUsd < grant.amountNanoUsd) return { result: denied("budget") };
+        if (owner && owner.remainingNanoUsd < grant.amountNanoUsd) return { result: denied("owner-budget") };
         record.grants.push({ ...grant, sequence: 0, spentNanoUsd: 0, returnedNanoUsd: 0 });
         record.updatedAtUtcMs = now;
         return { result: { status: "granted", grant: Object.freeze(grant) }, write: record };

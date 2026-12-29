@@ -32,6 +32,18 @@ The existing Node SQLite API remains single-host. See
 Its constructor permits at most one second of SQLite bootstrap lock waiting;
 ready-store reservation and settlement operations retain a zero busy timeout.
 
+For per-principal quotas, pass `ownerLimits: [{owner, limitNanoUsd}]` to the
+monthly ledger and explicit `openingOwnerSpend: [{owner, spentNanoUsd}]` to
+`openMonth`. Every configured owner needs a baseline; their total must not exceed
+the shared opening balance. `snapshotOwner({...context, owner})` returns shared
+counters and that owner's counters only. Grant admission checks both limits in
+one CAS, including uncertain old-month liabilities. Owner IDs come from trusted
+server authentication; `generation` separately identifies the worker lifetime.
+Unknown owners are denied. Quota configuration is defensively copied and
+persisted; differently configured replicas fail closed, including older replicas
+without owner quotas. No automatic policy migration or quota borrowing exists.
+See [ADR0006](docs/adrs/0006-owner-monthly-allowances.md).
+
 [![npm version](https://img.shields.io/npm/v/@plasius/ai-router.svg)](https://www.npmjs.com/package/@plasius/ai-router)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/Plasius-LTD/ai-router/ci.yml?branch=main&label=build&style=flat)](https://github.com/Plasius-LTD/ai-router/actions/workflows/ci.yml)
 [![coverage](https://img.shields.io/codecov/c/github/Plasius-LTD/ai-router)](https://codecov.io/gh/Plasius-LTD/ai-router)
