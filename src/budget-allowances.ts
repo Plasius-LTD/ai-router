@@ -23,6 +23,8 @@ export interface BudgetAllowanceReport {
   readonly id: string;
   readonly owner: string;
   readonly generation: string;
+  /** Immutable grant issuance month, fencing delayed reports after ID reuse. */
+  readonly month: string;
   readonly sequence: number;
   readonly spentNanoUsd: number;
   readonly returnedNanoUsd: number;
@@ -42,6 +44,7 @@ interface LedgerRecord {
   limitNanoUsd: number;
   month: string;
   openingSpendNanoUsd: number;
+  confirmedSpendNanoUsd: number;
   updatedAtUtcMs: number;
   grants: StoredGrant[];
 }
@@ -77,7 +80,7 @@ function validGrant(g: unknown): g is BudgetAllowanceGrant {
     g.month === monthOf(g.issuedAtUtcMs) && g.expiresAtUtcMs <= monthEnd(g.issuedAtUtcMs);
 }
 function validReport(r: unknown): r is BudgetAllowanceReport {
-  return plain(r) && [r.id, r.owner, r.generation].every(key) && integer(r.sequence) &&
+  return plain(r) && [r.id, r.owner, r.generation].every(key) && typeof r.month === "string" && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(r.month) && integer(r.sequence) &&
     integer(r.spentNanoUsd) && integer(r.returnedNanoUsd);
 }
 /** Background ledger only. Opening spend is trusted reconciler input, never a
@@ -97,7 +100,7 @@ export function createMonthlyAllowanceLedger(options: {
   function parse(value: unknown): LedgerRecord {
     if (!plain(value) || value.version !== 1 || value.scope !== scope || value.limitNanoUsd !== limitNanoUsd ||
       typeof value.month !== "string" || !/^\d{4}-(?:0[1-9]|1[0-2])$/.test(value.month) ||
-      !integer(value.openingSpendNanoUsd) || !integer(value.updatedAtUtcMs) ||
+      !integer(value.openingSpendNanoUsd) || !integer(value.confirmedSpendNanoUsd) || value.confirmedSpendNanoUsd < value.openingSpendNanoUsd || !integer(value.updatedAtUtcMs) ||
       value.month > monthOf(value.updatedAtUtcMs) ||
       !Array.isArray(value.grants) || value.grants.length > maximumRecords) throw Error("state");
     const ids = new Set<string>();
@@ -112,7 +115,10 @@ export function createMonthlyAllowanceLedger(options: {
     return record;
   }
   function project(record: LedgerRecord) {
-    const accountedNanoUsd = sum([record.openingSpendNanoUsd, ...record.grants.filter(g => g.month === record.month).map(g => g.spentNanoUsd)]);
+    const trackedNanoUsd = sum([record.openingSpendNanoUsd, ...record.grants.filter(g => g.month === record.month).map(g => g.spentNanoUsd)]);
+    // Provider totals and worker reports overlap. The opening balance is fixed;
+    // never permanently add an unmatched aggregate into it.
+    const accountedNanoUsd = Math.max(record.confirmedSpendNanoUsd, trackedNanoUsd);
     const outstandingNanoUsd = sum(record.grants.map(g => g.amountNanoUsd - g.spentNanoUsd - g.returnedNanoUsd));
     const chargedAndReserved = sum([accountedNanoUsd, outstandingNanoUsd]);
     const warningPercent = accountedNanoUsd >= limitNanoUsd ? 100 : accountedNanoUsd / limitNanoUsd >= .95 ? 95 : accountedNanoUsd / limitNanoUsd >= .9 ? 90 : accountedNanoUsd / limitNanoUsd >= .8 ? 80 : 0;
@@ -181,7 +187,7 @@ export function createMonthlyAllowanceLedger(options: {
         if (!integer(opening)) return { result: denied("invalid-input") };
         const month = monthOf(now);
         if (record?.month === month) return { result: opening === record.openingSpendNanoUsd ? project(record) : denied("conflict") };
-        const write: LedgerRecord = { version: 1, scope, limitNanoUsd, month, openingSpendNanoUsd: opening, updatedAtUtcMs: now, grants: record?.grants.filter(g => g.amountNanoUsd > g.spentNanoUsd + g.returnedNanoUsd) ?? [] };
+        const write: LedgerRecord = { version: 1, scope, limitNanoUsd, month, openingSpendNanoUsd: opening, confirmedSpendNanoUsd: opening, updatedAtUtcMs: now, grants: record?.grants.filter(g => g.amountNanoUsd > g.spentNanoUsd + g.returnedNanoUsd) ?? [] };
         return { result: project(write), write };
       });
     },
@@ -204,10 +210,10 @@ export function createMonthlyAllowanceLedger(options: {
       });
     },
     report(input: BudgetOperationContext & BudgetAllowanceReport) {
-      const captured = { id: input.id, owner: input.owner, generation: input.generation, sequence: input.sequence, spentNanoUsd: input.spentNanoUsd, returnedNanoUsd: input.returnedNanoUsd };
+      const captured = { id: input.id, owner: input.owner, generation: input.generation, month: input.month, sequence: input.sequence, spentNanoUsd: input.spentNanoUsd, returnedNanoUsd: input.returnedNanoUsd };
       return run<{ status: "recorded" | "duplicate" } | Failure>(input, (record, now) => {
         if (!validReport(captured)) return { result: denied("invalid-input") };
-        const grant = record?.grants.find(g => g.id === captured.id);
+        const grant = record?.grants.find(g => g.id === captured.id && g.month === captured.month);
         if (!record || !grant || grant.owner !== captured.owner || grant.generation !== captured.generation) return { result: denied("authority") };
         const total = sum([captured.spentNanoUsd, captured.returnedNanoUsd]);
         if (total > grant.amountNanoUsd || captured.sequence < grant.sequence || captured.spentNanoUsd < grant.spentNanoUsd || captured.returnedNanoUsd < grant.returnedNanoUsd) return { result: denied("conflict") };
@@ -222,8 +228,7 @@ export function createMonthlyAllowanceLedger(options: {
       return run<Projection | Failure>(input, (record, now) => {
         if (!integer(confirmed)) return { result: denied("invalid-input") };
         if (!record || record.month !== monthOf(now)) return { result: denied("uninitialized") };
-        const tracked = sum(record.grants.filter(g => g.month === record.month).map(g => g.spentNanoUsd));
-        record.openingSpendNanoUsd = Math.max(record.openingSpendNanoUsd, confirmed - tracked);
+        record.confirmedSpendNanoUsd = Math.max(record.confirmedSpendNanoUsd, confirmed);
         record.updatedAtUtcMs = now;
         return { result: project(record), write: record };
       });
@@ -254,7 +259,7 @@ export function createFundedAllowance(options: {
       return !closed && !blocked;
     } catch { closed = true; return false; }
   };
-  const report = (): BudgetAllowanceReport => Object.freeze({ id: grant.id, owner: grant.owner, generation: grant.generation, sequence, spentNanoUsd: spent, returnedNanoUsd: returned });
+  const report = (): BudgetAllowanceReport => Object.freeze({ id: grant.id, owner: grant.owner, generation: grant.generation, month: grant.month, sequence, spentNanoUsd: spent, returnedNanoUsd: returned });
   return Object.freeze({
     reserve(input: { id: string; maximumCostNanoUsd: number }) {
       if (!authorized()) return denied("authority");

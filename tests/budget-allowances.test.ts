@@ -25,6 +25,24 @@ const context = () => ({ signal: new AbortController().signal, timeoutMs: 1000 }
 const request = (id = "grant-a", amountNanoUsd = 40, expiresAtUtcMs = DEC + 50000) => ({ id, owner: "worker-a", generation: "boot-a", amountNanoUsd, expiresAtUtcMs, ...context() });
 
 describe("background shared monthly allowances", () => {
+  it("fences an old report after a completed grant ID is reused in a new month", async () => {
+    const f = fixture(), l = f.ledger(); await l.openMonth({ openingSpendNanoUsd: 0, ...context() });
+    const first = await l.grant(request("same-id", 40)); if (first.status !== "granted") throw Error("grant");
+    const local = createFundedAllowance({ grant: first.grant, nowUtcMs: f.now });
+    const old = { ...local.close(), month: "2026-12" }; await l.report({ ...old, ...context() });
+    f.time(JAN); await l.openMonth({ openingSpendNanoUsd: 0, ...context() });
+    expect(await l.grant(request("same-id", 40, JAN + 1000))).toMatchObject({ status: "granted" });
+    expect(await l.report({ ...old, ...context() })).toMatchObject({ status: "denied" });
+    expect(await l.snapshot(context())).toMatchObject({ outstandingNanoUsd: 40, remainingNanoUsd: 60 });
+  });
+
+  it("does not double count provider reconciliation received before a worker report", async () => {
+    const f = fixture(), l = f.ledger(); await l.openMonth({ openingSpendNanoUsd: 0, ...context() }); await l.grant(request());
+    await l.reconcile({ confirmedSpendNanoUsd: 40, ...context() });
+    await l.report({ id: "grant-a", owner: "worker-a", generation: "boot-a", month: "2026-12", sequence: 1, spentNanoUsd: 40, returnedNanoUsd: 0, ...context() });
+    expect(await l.snapshot(context())).toMatchObject({ accountedNanoUsd: 40, outstandingNanoUsd: 0, remainingNanoUsd: 60 });
+    expect(await l.reconcile({ confirmedSpendNanoUsd: 40, ...context() })).toMatchObject({ accountedNanoUsd: 40 });
+  });
   it("requires a reconciled opening balance and shares the final funds atomically", async () => {
     const f = fixture(), a = f.ledger(), b = f.ledger();
     expect(await a.grant(request())).toMatchObject({ status: "denied", reason: "uninitialized" });
@@ -71,7 +89,7 @@ describe("background shared monthly allowances", () => {
     f.time(JAN);
     expect(await f.ledger().grant(request("new", 1, JAN + 1000))).toMatchObject({ status: "denied", reason: "uninitialized" });
     expect(await f.ledger().openMonth({ openingSpendNanoUsd: 0, ...context() })).toMatchObject({ outstandingNanoUsd: 20, remainingNanoUsd: 80 });
-    expect(await l.report({ id: "old", owner: "worker-a", generation: "boot-a", sequence: 1, spentNanoUsd: 15, returnedNanoUsd: 5, ...context() })).toMatchObject({ status: "recorded" });
+    expect(await l.report({ id: "old", owner: "worker-a", generation: "boot-a", month: "2026-12", sequence: 1, spentNanoUsd: 15, returnedNanoUsd: 5, ...context() })).toMatchObject({ status: "recorded" });
     expect(await l.snapshot(context())).toMatchObject({ accountedNanoUsd: 0, outstandingNanoUsd: 0, remainingNanoUsd: 100 });
   });
 
@@ -88,7 +106,7 @@ describe("background shared monthly allowances", () => {
 
   it("rejects invalid reports, decreasing totals, authority swaps and record overflow", async () => {
     const f = fixture(100, { rows: 1 }), l = f.ledger(); await l.openMonth({ openingSpendNanoUsd: 0, ...context() }); await l.grant(request());
-    const report = { id: "grant-a", owner: "worker-a", generation: "boot-a", sequence: 2, spentNanoUsd: 10, returnedNanoUsd: 0, ...context() };
+    const report = { id: "grant-a", owner: "worker-a", generation: "boot-a", month: "2026-12", sequence: 2, spentNanoUsd: 10, returnedNanoUsd: 0, ...context() };
     expect(await l.report(report)).toMatchObject({ status: "recorded" });
     for (const change of [{ sequence: 1 }, { spentNanoUsd: 9, sequence: 3 }, { owner: "wrong" }, { spentNanoUsd: 41 }, { returnedNanoUsd: -1 }, { id: "missing" }]) {
       expect(await l.report({ ...report, ...change })).toMatchObject({ status: "denied" });

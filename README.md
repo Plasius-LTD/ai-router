@@ -14,6 +14,10 @@ known usage, and asynchronously submit cumulative reports. Close an allowance
 before returning its known-unused funds. Unknown attempted charges survive
 expiry, process loss and UTC-month rollover; never recreate a spendable local
 handle from a reused grant or release funds merely because a lease expired.
+Reports include the immutable issuance month, preventing an old month's report
+from settling a later grant that reuses an ID. Provider aggregate totals are
+stored separately from the fixed opening balance and overlapping worker reports;
+asynchronous arrival order cannot permanently double-charge the ledger.
 Duplicate global grant IDs return no spendable envelope. Storage deadlines may
 leave a committed grant; reconcile it rather than issuing an optimistic retry.
 
