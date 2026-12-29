@@ -7,7 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 - **Added**
-  - (placeholder)
+  - Optional per-owner monthly limits and explicit attributed opening balances,
+    checked atomically with the shared ceiling, plus isolated owner projections.
 
 - **Changed**
   - (placeholder)
