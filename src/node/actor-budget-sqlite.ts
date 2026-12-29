@@ -126,7 +126,7 @@ export function createSqliteActorBudgetStore(input: SqliteActorBudgetOptions) {
       if (directory !== undefined) closeSync(directory);
     }
   }
-  try {
+  const initialize = () => {
     db.exec(`PRAGMA busy_timeout=0; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA wal_autocheckpoint=32;
       CREATE TABLE IF NOT EXISTS actor_budget_projects(scope TEXT PRIMARY KEY, ceiling INTEGER NOT NULL, last_utc INTEGER NOT NULL, blocked INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS actor_budget_reservations(scope TEXT NOT NULL, request_id TEXT NOT NULL, fingerprint TEXT NOT NULL, original_month TEXT NOT NULL, completed_month TEXT, maximum INTEGER NOT NULL, actual INTEGER, state TEXT NOT NULL, attempted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(scope,request_id));
@@ -145,6 +145,25 @@ export function createSqliteActorBudgetStore(input: SqliteActorBudgetOptions) {
     }
     if (project?.ceiling !== options.monthlyLimitNanoUsd)
       throw Error("Actor budget ceiling differs from durable configuration");
+  };
+  try {
+    // WAL-mode transitions may return SQLITE_BUSY without invoking SQLite's
+    // busy handler. Retry only idempotent bootstrap, never ready-store work.
+    const deadline = performance.now() + 1000;
+    const sleeper = new Int32Array(new SharedArrayBuffer(4));
+    for (;;) {
+      try { initialize(); break; }
+      catch (error) {
+        // SQLite extended codes (for example BUSY_RECOVERY=261) retain the
+        // primary result in the low byte.
+        const code = error && typeof error === "object" && "errcode" in error ? error.errcode : undefined;
+        const primary = typeof code === "number" ? code & 255 : 0;
+        const busy = primary === 5 || primary === 6;
+        const remaining = deadline - performance.now();
+        if (!busy || remaining <= 0) throw error;
+        Atomics.wait(sleeper, 0, 0, Math.min(10, remaining));
+      }
+    }
   } catch {
     db.close();
     throw Error("Could not open consistent actor budget ledger");

@@ -12,6 +12,7 @@ test("the evaluated build config produces portable root and interoperable Node E
   const root = fileURLToPath(new URL("..", import.meta.url));
   assert.ok(config.entry.includes("src/index.ts"));
   assert.ok(config.entry.includes("src/node.ts"));
+  assert.ok(config.entry.includes("src/budget-allowances.ts"));
   execFileSync("npm", ["run", "build"], {
     cwd: root,
     stdio: "pipe",
@@ -35,6 +36,9 @@ test("the evaluated build config produces portable root and interoperable Node E
       typeof require("../" + pkg.exports["."].require).selectActorModelRoute,
       "function",
     );
+    const portable = require("../" + pkg.exports["./allowances"].require);
+    assert.equal(typeof portable.createMonthlyAllowanceLedger, "function");
+    assert.equal(typeof portable.createFundedAllowance, "function");
   } finally {
     Module._load = originalLoad;
   }
