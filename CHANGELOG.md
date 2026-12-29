@@ -16,7 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - (placeholder)
 
 - **Fixed**
-  - (placeholder)
+  - Bound independent-process SQLite WAL/schema startup contention to one second
+    before readiness; preserve immediate lock denial for ready-store operations.
 
 - **Security**
   - (placeholder)

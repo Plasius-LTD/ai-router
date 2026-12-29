@@ -54,6 +54,23 @@ afterEach(async () => {
 });
 
 describe("durable project/month actor budget", () => {
+  it("waits only during bounded initialization when another process holds the initial database", async () => {
+    const f = fixture();
+    const code = `import{DatabaseSync}from'node:sqlite';const db=new DatabaseSync(${JSON.stringify(f.filePath)});db.exec('CREATE TABLE bootstrap_fixture(id INTEGER); BEGIN IMMEDIATE; INSERT INTO bootstrap_fixture VALUES(1)');process.send({ready:true});process.once('message',()=>setTimeout(()=>{db.exec('COMMIT');db.close();process.disconnect()},150));`;
+    const child = spawn(process.execPath, ["--input-type=module", "-e", code], { stdio: ["ignore", "pipe", "pipe", "ipc"] });
+    children.push(child);
+    await Promise.race([once(child, "message"), once(child, "exit").then(() => { throw Error("Bootstrap fixture exited"); })]);
+    child.send({ release: true });
+    const store = f.open();
+    expect(store.snapshot(DEC)).toMatchObject({ status: "ready", remainingNanoUsd: 100 });
+    const independent = new DatabaseSync(f.filePath);
+    try {
+      independent.exec("BEGIN IMMEDIATE");
+      const started = performance.now();
+      expect(store.reserve(reservation())).toMatchObject({ status: "unavailable" });
+      expect(performance.now() - started).toBeLessThan(100);
+    } finally { independent.exec("ROLLBACK"); independent.close(); }
+  });
   it("does not re-age an expired occurrence after cleanup or accept a changed original time", () => {
     const store = fixture().open();
     store.observeInteraction({

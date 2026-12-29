@@ -77,7 +77,7 @@ function validGrant(g: unknown): g is BudgetAllowanceGrant {
     g.month === monthOf(g.issuedAtUtcMs) && g.expiresAtUtcMs <= monthEnd(g.issuedAtUtcMs);
 }
 function validReport(r: unknown): r is BudgetAllowanceReport {
-  return plain(r) && [r.id, r.owner, r.generation].every(key) && positive(r.sequence) &&
+  return plain(r) && [r.id, r.owner, r.generation].every(key) && integer(r.sequence) &&
     integer(r.spentNanoUsd) && integer(r.returnedNanoUsd);
 }
 /** Background ledger only. Opening spend is trusted reconciler input, never a

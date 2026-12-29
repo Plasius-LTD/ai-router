@@ -32,6 +32,13 @@ rollout inherits stored hearthward.family-playtest.enabled, backend evaluation,
 hearthward.play/speech capabilities and persisted-disabled rollback. Local/CI
 fixtures are not production spend or model-quality evidence.
 
+Task81 exposed independent SQLite bootstrap contention in the existing full
+suite. WAL-mode transitions can return SQLITE_BUSY without using SQLite's busy
+handler. Retry only idempotent constructor initialization for at most one second
+of lock waiting, with SQLite busy_timeout=0. Non-lock errors fail immediately;
+ready-store operations retain their original immediate denial. A controlled
+independent-process lock regression must fail the original and pass the fix.
+
 ## Acceptance
 
 Tests precede code: competing final-cent grants, CAS contention/uncertain writes,

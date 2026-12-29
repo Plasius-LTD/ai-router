@@ -48,6 +48,7 @@ describe("background shared monthly allowances", () => {
     const f = fixture(), l = f.ledger(); await l.openMonth({ openingSpendNanoUsd: 0, ...context() });
     const result = await l.grant(request()); if (result.status !== "granted") throw Error("grant");
     const local = createFundedAllowance({ grant: result.grant, nowUtcMs: f.now });
+    expect(await l.report({ ...local.report(), ...context() })).toMatchObject({ status: "duplicate" });
     const before = f.calls();
     expect(local.reserve({ id: "call-a", maximumCostNanoUsd: 30 })).toMatchObject({ status: "reserved" });
     expect(local.markDispatched("call-a")).toBe(true);

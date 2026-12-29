@@ -25,6 +25,8 @@ This library does not read provider billing, select models, authorize players,
 implement a cloud database or guarantee spending by other clients sharing a key.
 The existing Node SQLite API remains single-host. See
 [ADR0005](docs/adrs/adr-0005-background-funded-budget-allowances.md).
+Its constructor permits at most one second of SQLite bootstrap lock waiting;
+ready-store reservation and settlement operations retain a zero busy timeout.
 
 [![npm version](https://img.shields.io/npm/v/@plasius/ai-router.svg)](https://www.npmjs.com/package/@plasius/ai-router)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/Plasius-LTD/ai-router/ci.yml?branch=main&label=build&style=flat)](https://github.com/Plasius-LTD/ai-router/actions/workflows/ci.yml)
